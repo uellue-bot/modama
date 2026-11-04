@@ -1,0 +1,21 @@
+# Part 10-loginusername (tracker #14): authentication mechanism password::loginname.
+# On stock the mechanism does not exist, so a storage with it cannot be created.
+# The "evidence" test (stock password::logincredentials keeps the user's password in the
+# database) involves nothing patched and passes everywhere.
+part = "loginusername"
+
+[[expect]]
+version = "*"
+variant = "stock"
+outcome = "fail"
+issue = "#14: no mechanism that authenticates as the logged-in user without storing the user's password (password::loginname missing)"
+
+[[expect]]
+version = "*"
+variant = "parts"
+outcome = "pass"
+
+[[expect]]
+version = "*"
+variant = "patched"
+outcome = "pass"
