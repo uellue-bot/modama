@@ -106,7 +106,7 @@ in the test deployment and compares (README and `report-2026-11-04.md` there). T
 situation was stricter than reality and was aligned (`refuse_folder_like_wsgidav`: a private folder answers 207 to its
 own depth-0 PROPFIND and is listed in its parent, 403 text/plain to depth 1, 404 for everything beneath). Findings
 beyond the tests: (1) **access-control bypass, fixed in the WSGIDAV fork** (submodule `deploy/wsgidav`, branch
-`suid`; the production image `wsgidav:latest` has to be rebuilt and deployed): nginx `webdav` runs as root and
+`suid`, commits d141976 and c1ed4bf; the production image `wsgidav:latest` has to be rebuilt and deployed): nginx `webdav` runs as root and
 served GETs via `X-Accel-Redirect` without WSGIDAV opening the file as the user, so a file the user may not read in a
 folder she may enter was served; now 403 (Nextcloud 23 shows the user a 500 for it, not the content);
 (2) while the back-end is down, the patched Nextcloud answers 404 for every folder and known file of the storage (the
@@ -144,7 +144,8 @@ attempt: `git add` again and commit again. Do not run more than about four stack
 The submodule `deploy/wsgidav` (fork of WSGIDAV, `iffgit.fz-juelich.de/clausen/wsgidav`, branch `suid`) had a
 relative `gitdir` in its `.git` file that resolves to nothing from this worktree; it was replaced by the absolute path
 `/home/weber/src/data-management-system/.git/worktrees/data-management-system-devvm/modules/wsgidav-updated`, after
-which git works there. The sendfile fix is commit c1fad83 on the local branch `suid` of the fork, **not pushed**; the
-super-repo commit 31aedef points at it, so push the fork before the super-repo. The fork's tests: a venv with
+which git works there. The sendfile fix is on the local branch `suid` of the fork as two commits for a short MR,
+d141976 (tests: setuid monkeypatch in the right module) and c1ed4bf (the fix and its test), **not pushed**; the
+super-repo points at c1ed4bf, so push the fork before the super-repo. The fork's tests: a venv with
 `setuptools<81`, `six`, `WebTest`, `cheroot<8.2` (`tests/test_wsgidav_app.py` passes; the tests that start a server
 process need the old cheroot API, `test_lock_manager.py` needs `redis`).
