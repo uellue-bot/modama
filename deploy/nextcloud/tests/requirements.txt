@@ -1,0 +1,2 @@
+# Only what the tests need beyond the Python standard library.
+pytest>=8

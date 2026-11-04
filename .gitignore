@@ -17,3 +17,8 @@ frontend_auth_spike.md
 cargo-git
 /deploy/testconf/secrets/CA/
 /deploy/.env
+
+# Nextcloud patch tests
+/deploy/nextcloud/tests/.venv/
+/deploy/nextcloud/tests/.pytest_cache/
+__pycache__/

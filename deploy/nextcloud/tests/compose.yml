@@ -1,0 +1,79 @@
+# The stack of the Nextcloud patch tests: Nextcloud as in production, with its database
+# and Redis, but with the scriptable WebDAV stub (davstub/) instead of the real
+# back-end, and with local users instead of LDAP. Everything lives in tmpfs or in named
+# volumes of the compose project, so `down --volumes` leaves nothing behind.
+#
+# Started by nctest/stack.py, which sets the project name (nctest-<slot>) and the
+# variables below. Do not run it by hand without them.
+#
+#   NCTEST_IMAGE         the Nextcloud image under test
+#   NCTEST_WEB_PORT      Nextcloud on localhost
+#   NCTEST_CONTROL_PORT  control interface of the WebDAV stub on localhost
+services:
+  db:
+    image: postgres:12
+    environment:
+      POSTGRES_PASSWORD: password
+      PGDATA: /var/lib/postgresql/data/pgdata
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      retries: 60
+
+  redis:
+    image: redis:bookworm
+    command: redis-server --requirepass redis
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a redis ping | grep -q PONG"]
+      interval: 2s
+      retries: 60
+
+  backend:
+    image: python:3.13-slim
+    hostname: backend
+    command: python /davstub.py --dav-port 8080 --control-port 8081 --password test
+    volumes:
+      - ./davstub/davstub.py:/davstub.py:ro
+    ports:
+      - "127.0.0.1:${NCTEST_CONTROL_PORT}:8081"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health')"]
+      interval: 2s
+      retries: 60
+
+  nextcloud:
+    image: ${NCTEST_IMAGE}
+    hostname: nextcloud
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      REDIS_HOST: redis
+      REDIS_HOST_PASSWORD: redis
+      NEXTCLOUD_ADMIN_USER: root
+      NEXTCLOUD_ADMIN_PASSWORD: secret
+      NEXTCLOUD_TRUSTED_DOMAINS: localhost
+      APACHE_DISABLE_REWRITE_IP: "1"
+    volumes:
+      - html:/var/www/html
+      - ./php-nctest.ini:/usr/local/etc/php/conf.d/zz-nctest.ini:ro
+    ports:
+      - "127.0.0.1:${NCTEST_WEB_PORT}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -o /tmp/status http://localhost/status.php && grep -q 'installed.:true' /tmp/status"]
+      interval: 5s
+      retries: 120
+      start_period: 20s
+
+volumes:
+  html:

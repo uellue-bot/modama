@@ -1,0 +1,14 @@
+# What the smoke test of the harness is expected to do. It touches no patched
+# behaviour, so it has to pass on every variant; if it does not, the harness is
+# broken and no other result can be trusted.
+part = "smoke"
+
+[[expect]]
+version = "*"
+variant = "stock"
+outcome = "pass"
+
+[[expect]]
+version = "*"
+variant = "patched"
+outcome = "pass"
