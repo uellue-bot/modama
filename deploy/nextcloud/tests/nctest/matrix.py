@@ -9,7 +9,9 @@ so the jobs run side by side. Anything after `--` goes to pytest.
 The cells of the table are the observed outcome of a test (pass or fail). A mark
 shows where the result differs from the expectation: "!" is a REGRESSION (expected
 to pass, failed), "?" is NOT REPRODUCED (expected to fail, passed: the patch part may
-not be needed here) and "+" is a test without an expectation yet.
+not be needed here) and "+" is a test without an expectation yet, "E" a harness error (an exception that is not a failed assertion in a test that was expected to fail: not a reproduction). "skip" is a test that
+could not tell: it checks that the situation it is about came about (for example that
+the back-end was asked something) and skips if not.
 """
 
 import argparse
@@ -25,7 +27,14 @@ from pathlib import Path
 from .variants import all_parts
 
 TESTS_DIR = Path(__file__).resolve().parents[1]
-MARK = {"ok": "", "REGRESSION": "!", "NOT REPRODUCED": "?", "NEW": "+"}
+MARK = {
+    "ok": "",
+    "REGRESSION": "!",
+    "NOT REPRODUCED": "?",
+    "NEW": "+",
+    "n/a": "",
+    "HARNESS ERROR": "E",
+}
 
 
 def parts_with_tests():
@@ -141,9 +150,22 @@ def main(argv=None):
         finished = list(pool.map(work, jobs))
     text = table(finished)
     (out / "matrix.txt").write_text(text + "\n")
+    lines = []
+    for f in finished:
+        for r in f["results"]:
+            if r["observed"] == "fail":
+                lines.append(
+                    f"{f['name']}  {r['test'].split('::', 1)[-1]}\n    {r.get('message', '')}"
+                )
+    (out / "failures.txt").write_text("\n".join(lines) + "\n")
     (out / "matrix.json").write_text(json.dumps(finished, indent=2))
     print("\n" + text)
-    bad = [r for f in finished for r in f["results"] if r["verdict"] in ("REGRESSION",)]
+    bad = [
+        r
+        for f in finished
+        for r in f["results"]
+        if r["verdict"] in ("REGRESSION", "HARNESS ERROR")
+    ]
     broken = [f["name"] for f in finished if not f["results"]]
     if broken:
         print(

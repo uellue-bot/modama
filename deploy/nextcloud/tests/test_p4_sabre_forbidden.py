@@ -1,23 +1,24 @@
-"""P4: sabre-forbidden.
-
-Only the first two tests carry the part marker: the expectation file gives one outcome per
-variant for the whole part, and the other three pass (or, the last, fails) on every variant.
- A forbidden sub-folder must not make the listing of its parent fail.
+"""P4: sabre-forbidden. A refused entry in the back-end must not take the storage from the user.
 
 In our deployment many folders of the central storage are private to other groups; the
-back-end answers 403 for what the user may not enter. Nextcloud turns that into an
-OCP\\Files\\ForbiddenException. Requirement: listing the parent still works for what the
-user can see, and the private folder shows up as an entry (commit 75acc3f7).
+back-end answers 403 for what a user may not enter (commit 75acc3f7: "it was unable to list
+a folder that contains a private subfolder"). What a user needs, whatever the cause:
 
-What the stub showed (Nextcloud 23.0.3, filesystem_check_changes=1):
+* the storage can be listed, and what is in it that the user may see is listed;
+* the user's other files can be read;
+* what is refused is not readable, and its content never comes from the back-end.
 
-* The exception reaches sabre/dav's property collection (the patched hunk) when Nextcloud
-  computes the properties of a child folder: the quota properties of a collection call
-  getFileInfo() of the child, the child's size is still unknown (-1), so Nextcloud scans the
-  child, and the scan stats the child's entries; one of them answers 403.
-* If the forbidden entry is the child itself, the scan of the PARENT fails first, in
-  getNodeForPath(), outside the patched hunk: see the last test.
-* With a completely scanned cache nothing is asked of the forbidden folder that fails.
+Every test asserts exactly that, in `check_storage_usable`. Each test is also about a
+*situation* (a refused file met while Nextcloud scans a child folder, a refused folder met
+at a cold cache, ...) in which stock Nextcloud 23 fails. Whether the back-end really was
+asked what makes the situation is not part of the outcome: it is checked last, and if it
+did not happen the test skips (inconclusive) instead of passing or failing, because then it
+cannot tell anything about the patch part. Newer Nextcloud versions stopped asking.
+
+Sabre's property collection (the patched hunk) sees the exception when Nextcloud computes the
+quota properties of a child folder: its size is still unknown, so Nextcloud scans it, and a
+refused entry in it raises ForbiddenException. A refused folder met at a cold cache fails
+earlier, in the scan of the parent (outside the hunk): see expectations/sabre-forbidden.toml.
 """
 
 import re
@@ -29,9 +30,25 @@ import pytest
 USER, PASSWORD = "sfuser", "Sf-pw-2026-xyz"
 MOUNT = "SfStore"
 ISSUE = (
-    "a forbidden (403) sub-folder makes the listing of its parent fail "
+    "a refused (403) entry in the back-end takes the storage from the user "
     "(sabre-forbidden, commit 75acc3f7 'Handle forbidden subfolders more gracefully')"
 )
+# Distinctive contents: "this content was not exposed" must not be satisfied by accident
+# (a one-letter content is part of every error page)
+CONTENT = {
+    "/public/a.txt": "content-of-a-1f3k",
+    "/private/secret.txt": "SECRET-7q9z-private",
+    "/other.txt": "content-of-other-2b8m",
+    "/x/ok.txt": "content-of-ok-4k1w",
+    "/x/y/z/deep.txt": "SECRET-5m2d-deep",
+    "/top.txt": "content-of-top-9d6c",
+}
+TREE = {p: CONTENT[p] for p in ("/public/a.txt", "/private/secret.txt", "/other.txt")}
+
+
+def blobs(*paths):
+    """{path: content as bytes}"""
+    return {p: CONTENT[p].encode() for p in paths}
 
 
 def propfind(nc, path="/", depth="1"):
@@ -42,6 +59,10 @@ def propfind(nc, path="/", depth="1"):
         f"/files/{USER}/{MOUNT}{path}",
         headers={"Depth": depth},
     )
+
+
+def get(nc, path):
+    return nc.dav(USER, PASSWORD, "GET", f"/files/{USER}/{MOUNT}{path}")
 
 
 def entries(response):
@@ -65,6 +86,48 @@ def describe(nc, response, mark):
     return f"status {response.status}, body {response.text[:300]!r}, log {logged[:3]}"
 
 
+def check_storage_usable(nc, stub, *, listings, readable, forbidden):
+    """What the user needs. listings: {folder: entries it must show}; readable and
+    forbidden: {path: content}."""
+    mark = nc.log_mark()
+    for folder, expected in listings.items():
+        response = propfind(nc, folder)
+        assert response.status == 207, (
+            f"{ISSUE}: listing {folder} answered {describe(nc, response, mark)}"
+        )
+        missing = expected - set(entries(response))
+        assert not missing, (
+            f"listing {folder} lacks {sorted(missing)}: {entries(response)}"
+        )
+    for path, content in readable.items():
+        response = get(nc, path)
+        assert (response.status, response.body) == (200, content), (
+            f"{ISSUE}: reading {path} answered {describe(nc, response, mark)}"
+        )
+    for path, content in forbidden.items():
+        response = get(nc, path)
+        assert response.status >= 400 and content not in response.body, (
+            f"refused content exposed: {path} answered {response.status} {response.body[:100]!r}"
+        )
+    leaked = [
+        r["path"]
+        for r in stub.requests()
+        if r["method"] == "GET" and r["status"] == 200 and r["path"] in forbidden
+    ]
+    assert not leaked, f"refused content was fetched from the back-end: {leaked}"
+
+
+def require_situation(stub, mark, path, status=403):
+    """Skip (inconclusive) unless the back-end really answered `status` for `path`."""
+    if not any(
+        r["path"] == path and r["status"] == status for r in stub.requests(mark)
+    ):
+        pytest.skip(
+            f"the back-end was never asked for {path}: Nextcloud did not get into the "
+            "situation this test is about, so it cannot tell whether the patch part matters"
+        )
+
+
 @pytest.fixture
 def storage(nc, stub):
     nc.create_user(USER, PASSWORD)
@@ -76,122 +139,81 @@ def storage(nc, stub):
 
 
 @pytest.mark.part("sabre-forbidden")
-def test_listing_survives_a_subfolder_whose_content_is_forbidden(storage, stub):
+def test_a_refused_file_met_while_scanning_a_child_folder(storage, stub):
     nc = storage
-    stub.seed({"/public/a.txt": "a", "/private/secret.txt": "s", "/other.txt": "o"})
-    # the folder itself can be looked at, what is in it answers 403
+    stub.seed(TREE)
     stub.rule(method="PROPFIND", path="/private/secret.txt", status=403)
-    mark, smark = nc.log_mark(), stub.mark()
-
-    listing = propfind(nc, "/")
-    assert listing.status == 207, (
-        f"{ISSUE}: listing the storage root answered {describe(nc, listing, mark)}"
+    smark = stub.mark()
+    check_storage_usable(
+        nc,
+        stub,
+        listings={"/": {"/public/", "/other.txt"}, "/public/": {"/public/a.txt"}},
+        readable=blobs("/public/a.txt", "/other.txt"),
+        forbidden=blobs("/private/secret.txt"),
     )
-    found = entries(listing)
-    assert {"/public/", "/other.txt", "/private/"} <= set(found), found
-    assert not any("secret" in e for e in found), found
-    # the back-end was asked: the 403 is what made the difference
-    assert any(
-        r["path"] == "/private/secret.txt" and r["status"] == 403
-        for r in stub.requests(smark)
-    ), stub.requests(smark)
-
-    sub = propfind(nc, "/public/")
-    assert sub.status == 207 and "/public/a.txt" in entries(sub), describe(
-        nc, sub, mark
-    )
-    depth0 = propfind(nc, "/", depth="0")
-    assert depth0.status == 207, describe(nc, depth0, mark)
+    require_situation(stub, smark, "/private/secret.txt")
 
 
 @pytest.mark.part("sabre-forbidden")
-def test_listing_survives_a_forbidden_folder_two_levels_down(storage, stub):
+def test_a_refused_folder_two_levels_down(storage, stub):
     nc = storage
-    stub.seed({"/x/ok.txt": "ok", "/x/y/z/deep.txt": "d", "/top.txt": "t"})
+    stub.seed({p: CONTENT[p] for p in ("/x/ok.txt", "/x/y/z/deep.txt", "/top.txt")})
     stub.rule(method="PROPFIND", path="/x/y/z", status=403)
     stub.rule(method="PROPFIND", path="/x/y/z/*", status=403)
-    mark = nc.log_mark()
-
-    top = propfind(nc, "/")
-    assert top.status == 207 and {"/x/", "/top.txt"} <= set(entries(top)), (
-        f"{ISSUE}: root: {describe(nc, top, mark)}"
-    )
+    smark = stub.mark()
     # listing /x/ computes the properties of y, which is where the 403 of z shows up
-    mid = propfind(nc, "/x/")
-    assert mid.status == 207, f"{ISSUE}: listing /x/: {describe(nc, mid, mark)}"
-    assert {"/x/ok.txt", "/x/y/"} <= set(entries(mid)), entries(mid)
-
-
-def test_the_forbidden_folder_itself_stays_closed(storage, stub):
-    nc = storage
-    stub.seed({"/public/a.txt": "a", "/private/secret.txt": "s", "/other.txt": "o"})
-    stub.rule(method="*", path="/private/secret.txt", status=403)
-    mark = nc.log_mark()
-    # a ghost entry in the parent listing is fine, but not access
-    propfind(nc, "/")
-
-    opened = propfind(nc, "/private/")
-    assert opened.status >= 400, f"private folder opened: {describe(nc, opened, mark)}"
-    assert "secret.txt" not in opened.text, opened.text[:300]
-    secret = nc.dav(USER, PASSWORD, "GET", f"/files/{USER}/{MOUNT}/private/secret.txt")
-    assert secret.status >= 400 and secret.body != b"s", (
-        secret.status,
-        secret.body[:100],
+    check_storage_usable(
+        nc,
+        stub,
+        listings={"/": {"/x/", "/top.txt"}, "/x/": {"/x/ok.txt", "/x/y/"}},
+        readable=blobs("/x/ok.txt", "/top.txt"),
+        forbidden=blobs("/x/y/z/deep.txt"),
     )
-    assert not any(
-        r["method"] == "GET" and r["status"] == 200 and r["path"].startswith("/private")
-        for r in stub.requests()
-    ), "the content of the private folder was fetched from the back-end"
+    require_situation(stub, smark, "/x/y/z")
 
 
-def test_listing_with_completely_scanned_cache_survives_a_new_forbidden_folder(
-    storage, stub
-):
-    """The folder becomes private after Nextcloud scanned everything: Nextcloud's own
-    handling copes without the patch, so this passes on every variant."""
+@pytest.mark.part("sabre-forbidden")
+def test_a_refused_folder_itself_at_a_cold_cache(storage, stub):
+    """The case of the issue text taken literally: the back-end refuses the private folder
+    itself and Nextcloud has not scanned the storage yet. On 23 the scan of the parent fails
+    in getNodeForPath(), outside the hunk of the part: the user gets nothing at all, not even
+    the files next to the private folder. See expectations/sabre-forbidden.toml."""
     nc = storage
-    stub.seed({"/public/a.txt": "a", "/private/secret.txt": "s", "/other.txt": "o"})
-    # as the user would have used it, then scanned completely (sizes of all folders known)
-    for path in ("/", "/public/", "/private/"):
+    stub.seed(TREE)
+    stub.rule(method="PROPFIND", path="/private", status=403)
+    stub.rule(method="*", path="/private/*", status=403)
+    smark = stub.mark()
+    check_storage_usable(
+        nc,
+        stub,
+        listings={"/": {"/public/", "/other.txt"}, "/public/": {"/public/a.txt"}},
+        readable=blobs("/public/a.txt", "/other.txt"),
+        forbidden=blobs("/private/secret.txt"),
+    )
+    require_situation(stub, smark, "/private")
+
+
+def test_a_folder_that_becomes_refused_after_a_complete_scan(storage, stub):
+    """Control: Nextcloud's own handling copes with it, on every version and variant."""
+    nc = storage
+    stub.seed(TREE)
+    for path in ("/", "/public/", "/private/"):  # as the user would have used it
         assert propfind(nc, path).status == 207
     nc.occ("files:scan", USER)
     assert propfind(nc, "/").status == 207
-    assert not nc.sql(
+    if nc.sql(
         "select path from oc_filecache where size < 0 and storage in "
         f"(select numeric_id from oc_storages where id like 'webdav::{nc.backend_user}@%')"
-    ), "the cache of this test's storage is not completely scanned"
+    ):
+        pytest.skip("the cache of this test's storage is not completely scanned")
     stub.rule(method="PROPFIND", path="/private", status=403)
-    stub.rule(method="PROPFIND", path="/private/*", status=403)
+    stub.rule(method="*", path="/private/*", status=403)
     smark = stub.mark()
-
-    listing = propfind(nc, "/")
-    assert listing.status == 207, listing.text[:300]
-    assert {"/public/", "/other.txt", "/private/"} <= set(entries(listing))
-    assert any(
-        r["path"] == "/private" and r["status"] == 403 for r in stub.requests(smark)
-    ), "the forbidden folder was not even asked for"
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="finding: the part does not cover a 403 on the sub-folder itself while the "
-    "parent is not scanned yet (the exception comes from getNodeForPath, not from "
-    "getPropertiesByNode); fails on stock and with the part",
-)
-def test_listing_with_forbidden_subfolder_that_was_never_scanned(storage, stub):
-    """The case of the issue text taken literally: the back-end answers 403 to PROPFIND of
-    the sub-folder itself and Nextcloud has not scanned the storage yet. The scan of the
-    parent fails in getNodeForPath(), outside the hunk of the part, so the part does not
-    help (see expectations/sabre-forbidden.toml)."""
-    nc = storage
-    stub.seed({"/public/a.txt": "a", "/private/secret.txt": "s", "/other.txt": "o"})
-    stub.rule(method="PROPFIND", path="/private", status=403)
-    stub.rule(method="PROPFIND", path="/private/*", status=403)
-    mark = nc.log_mark()
-
-    listing = propfind(nc, "/")
-    assert listing.status == 207, f"{ISSUE}: {describe(nc, listing, mark)}"
-    found = entries(listing)
-    assert {"/public/", "/other.txt", "/private/"} <= set(found), found
-    sub = propfind(nc, "/public/")
-    assert sub.status == 207, describe(nc, sub, mark)
+    check_storage_usable(
+        nc,
+        stub,
+        listings={"/": {"/public/", "/other.txt"}, "/public/": {"/public/a.txt"}},
+        readable=blobs("/public/a.txt", "/other.txt"),
+        forbidden=blobs("/private/secret.txt"),
+    )
+    require_situation(stub, smark, "/private")

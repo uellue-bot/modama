@@ -133,6 +133,10 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(
                 pytest.mark.xfail(
                     strict=True,
+                    # Only a failed assertion counts as "the issue is reproduced". Any other
+                    # exception (a failed occ call, a timeout, a harness error) is reported as
+                    # a harness error, not as a reproduction.
+                    raises=AssertionError,
                     reason=f"expected to fail, reproduces: {row.get('issue', '?')}",
                 )
             )
@@ -159,15 +163,24 @@ def pytest_runtest_makereport(item, call):
     elif hasattr(report, "wasxfail") or unexpected_pass:
         # an xfail: the test was expected to fail; it did (xfailed) or it did not (strict xpass)
         observed = "pass" if unexpected_pass else "fail"
+    elif report.passed:
+        observed = "pass"
+    elif item.get_closest_marker("xfail") is not None:
+        # expected to fail, but not with a failed assertion: not a reproduction
+        observed = "error"
     else:
-        observed = "pass" if report.passed else "fail"
+        observed = "fail"
     if part == CONTROL:
         # expected to pass, or to fail where the test itself says it is a known defect
         known_defect = item.get_closest_marker("xfail") is not None
         expected = "fail" if known_defect else "pass"
     else:
         expected = row["outcome"] if row else None
-    if expected is None:
+    if observed == "error":
+        verdict = "HARNESS ERROR"  # an exception that is not a failed assertion
+    elif observed == "skip":
+        verdict = "n/a"  # inconclusive: the test says its precondition was not met
+    elif expected is None:
         verdict = "NEW"
     elif observed == expected:
         verdict = "ok"
@@ -175,6 +188,12 @@ def pytest_runtest_makereport(item, call):
         verdict = "NOT REPRODUCED"  # the issue did not show: the patch part may not be needed here
     else:
         verdict = "REGRESSION"
+    message = ""
+    if observed in ("fail", "error") and call.excinfo is not None:
+        # why it failed, so that a test failing for a harness reason on another
+        # Nextcloud version is not mistaken for a reproduced issue
+        first = (str(call.excinfo.value).strip().splitlines() or [""])[0]
+        message = f"{type(call.excinfo.value).__name__}: {first}"[:400]
     item.config._nctest_results.append(
         {
             "part": part,
@@ -182,6 +201,7 @@ def pytest_runtest_makereport(item, call):
             "observed": observed,
             "expected": expected,
             "verdict": verdict,
+            "message": message,
         }
     )
 

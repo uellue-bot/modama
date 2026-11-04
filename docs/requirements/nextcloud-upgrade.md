@@ -174,6 +174,8 @@ Inside our control (but changes need coordination):
 
 ### 2.6 Performance   [record figures, requirements unknown]
 
+[answered] **Changes behind Nextcloud's back reach the user within seconds at most.** Files change in the file system that Nextcloud shows as an external storage (instruments and other protocols write there, other users' changes arrive through the back-end) and Nextcloud keeps its own cache of what it saw. The user, in the browser and in the sync clients, has to see such a change (a new file, a deleted file, changed content, a renamed file, nested changes) within seconds, ideally at once. Longer-running inconsistencies are not to be fixed now, but they have to be kept as tests that are expected to fail, so that they can be fixed later. Related: Nextcloud's background jobs (#131) and the mount option `filesystem_check_changes`.
+
 Figures seen in the record: user quota 500 MB, chunk size 200 MB, timeouts 3600 s, uploads tested up to 5 GB, a downloaded file of about 2 TB (#59), cron `cronjob_scan_files` 1500. [answered] Time to fix: hours for a severe vulnerability (remote code execution without logging in), measured from publication to a live, tested image. That is the target for any upstream security upgrade. [answered] Users: double-digit, most on the web. [answered] No performance requirement for the upgraded system for now: the principal checks by hand after the upgrade, and any issues are fixed in a next step. [unknown] A memory limit, and the time for the upgrade itself (data scan); the principal considers the migration "quick" and not a worry for now.
 
 ### 2.7 Testing, installation and service   [partly assumed]
