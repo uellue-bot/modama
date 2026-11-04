@@ -65,7 +65,10 @@ with `docker compose -p nctest-<slot> -f compose.yml ps`.
 * **The stub** (`davstub/davstub.py`) plays the WebDAV back-end at `http://backend:8080/`
   with the user `test` and the password `test`. It keeps a tree in memory and answers
   as scripted: see its module docstring for the rules (`status`, `body`, `times`,
-  `action: drop`, `omit_content_length`, ...). Tests control it through `stub`.
+  `action: drop`, `omit_content_length`, ...). Tests control it through `stub`;
+  `stub.fs(...)` changes the tree behind Nextcloud's back, like another program writing
+  to the file system (a folder's timestamp and etag change when an entry is added, removed
+  or renamed in it, as on POSIX; a file changed in place changes no folder).
 * No LDAP, `sssd`, nginx or WSGIDAV. If a test needs the real back-end it belongs in
   `../../runtest.sh`'s stack, not here.
 

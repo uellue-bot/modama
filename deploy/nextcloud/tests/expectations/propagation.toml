@@ -1,0 +1,130 @@
+# Part `propagation`: not a patch part, a requirement (docs/requirements/nextcloud-upgrade.md,
+# 2.6): a change made behind Nextcloud's back reaches the user within seconds. The tests
+# change the stub directly (POST /fs, POSIX-like folder timestamps) and measure how long
+# the web view and a sync client take to see it. What fails today is expected to fail: the
+# rows keep it as the specification of what is to be fixed later (background scan, #131).
+# The figures: requirements 2.6 (measured 2026-11-04).
+part = "propagation"
+
+# 23.0.3, stock and patched (the patch does not touch this): the web view sees everything;
+# a sync client sees changes in the root and additions and deletions in a top-level folder
+# (a side effect of how 23 scans child folders for sizes), not a file changed in place and
+# not an addition two levels down.
+[[expect]]
+version = "23.0.3"
+variant = "stock"
+outcome = "pass"
+
+[[expect]]
+version = "23.0.3"
+variant = "patched"
+outcome = "pass"
+
+[[expect]]
+version = "23.0.3"
+variant = "stock"
+test = "test_client_sees_a_file_changed_in_place_*"
+outcome = "fail"
+issue = "a file changed in place in a folder changes no folder the sync client looks at: the client never learns of it until the folder is opened or scanned"
+
+[[expect]]
+version = "23.0.3"
+variant = "patched"
+test = "test_client_sees_a_file_changed_in_place_*"
+outcome = "fail"
+issue = "a file changed in place in a folder changes no folder the sync client looks at: the client never learns of it until the folder is opened or scanned"
+
+[[expect]]
+version = "23.0.3"
+variant = "stock"
+test = "test_client_sees_a_file_added_two_levels_down"
+outcome = "fail"
+issue = "a file added two levels down changes only its own folder: the sync client, which descends only where the etag changed, never learns of it"
+
+[[expect]]
+version = "23.0.3"
+variant = "patched"
+test = "test_client_sees_a_file_added_two_levels_down"
+outcome = "fail"
+issue = "a file added two levels down changes only its own folder: the sync client, which descends only where the etag changed, never learns of it"
+
+# 28.0.14 and 31.0.14 stock: as 23.
+[[expect]]
+version = "28.0.14"
+variant = "stock"
+outcome = "pass"
+
+[[expect]]
+version = "28.0.14"
+variant = "stock"
+test = "test_client_sees_a_file_changed_in_place_*"
+outcome = "fail"
+issue = "a file changed in place in a folder changes no folder the sync client looks at: the client never learns of it until the folder is opened or scanned"
+
+[[expect]]
+version = "28.0.14"
+variant = "stock"
+test = "test_client_sees_a_file_added_two_levels_down"
+outcome = "fail"
+issue = "a file added two levels down changes only its own folder: the sync client, which descends only where the etag changed, never learns of it"
+
+[[expect]]
+version = "31.0.14"
+variant = "stock"
+outcome = "pass"
+
+[[expect]]
+version = "31.0.14"
+variant = "stock"
+test = "test_client_sees_a_file_changed_in_place_*"
+outcome = "fail"
+issue = "a file changed in place in a folder changes no folder the sync client looks at: the client never learns of it until the folder is opened or scanned"
+
+[[expect]]
+version = "31.0.14"
+variant = "stock"
+test = "test_client_sees_a_file_added_two_levels_down"
+outcome = "fail"
+issue = "a file added two levels down changes only its own folder: the sync client, which descends only where the etag changed, never learns of it"
+
+# 33.0.10 and 35.0.2 stock: the web view sees everything, faster than 23; a sync client
+# sees only changes directly in the root. 33+ do not scan child folders on the way, so
+# additions and deletions in a top-level folder do not reach the client either: files
+# that arrive in project folders reach sync clients later than on 23 to 31.
+[[expect]]
+version = "33.0.10"
+variant = "stock"
+outcome = "pass"
+
+[[expect]]
+version = "33.0.10"
+variant = "stock"
+test = "test_client_sees_a_file_*_top_level_folder"
+outcome = "fail"
+issue = "a change in a top-level folder does not change the root's etag for the sync client on 33+ (23 to 31 propagated additions and deletions as a side effect of scanning child folders)"
+
+[[expect]]
+version = "33.0.10"
+variant = "stock"
+test = "test_client_sees_a_file_added_two_levels_down"
+outcome = "fail"
+issue = "a file added two levels down changes only its own folder: the sync client, which descends only where the etag changed, never learns of it"
+
+[[expect]]
+version = "35.0.2"
+variant = "stock"
+outcome = "pass"
+
+[[expect]]
+version = "35.0.2"
+variant = "stock"
+test = "test_client_sees_a_file_*_top_level_folder"
+outcome = "fail"
+issue = "a change in a top-level folder does not change the root's etag for the sync client on 33+ (23 to 31 propagated additions and deletions as a side effect of scanning child folders)"
+
+[[expect]]
+version = "35.0.2"
+variant = "stock"
+test = "test_client_sees_a_file_added_two_levels_down"
+outcome = "fail"
+issue = "a file added two levels down changes only its own folder: the sync client, which descends only where the etag changed, never learns of it"

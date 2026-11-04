@@ -3,6 +3,7 @@
 import base64
 import http.client
 import json
+import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -249,3 +250,74 @@ def test_propfind_with_a_malformed_body_is_refused(server):
     assert request(server, "PROPFIND", "/", b"<d:propfind", {"Depth": "0"})[0] == 400
     body = b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:allprop/></d:propfind>'
     assert request(server, "PROPFIND", "/", body, {"Depth": "0"})[0] == 207
+
+
+# Changes behind the clients' backs (POST /fs) and POSIX-like folder timestamps ------------
+def etag_of(server, path):
+    _, data, _ = request(server, "PROPFIND", path, headers={"Depth": "0"})
+    return re.search(rb"<d:getetag>([^<]*)</d:getetag>", data).group(1)
+
+
+def fs(server, *ops):
+    control(server, "POST", "/fs", {"ops": list(ops)})
+
+
+def test_a_folder_changes_when_an_entry_is_added_removed_or_renamed_in_it(server):
+    control(server, "PUT", "/tree", {"files": {"/d/a.txt": "one", "/d/sub/": None}})
+    root, d, sub = (etag_of(server, p) for p in ("/", "/d/", "/d/sub/"))
+    fs(server, {"op": "write", "path": "/d/b.txt", "content": "two"})
+    assert etag_of(server, "/d/") != d, "adding an entry changes the folder"
+    assert etag_of(server, "/") == root, "and only that folder"
+    d = etag_of(server, "/d/")
+    fs(server, {"op": "delete", "path": "/d/a.txt"})
+    assert etag_of(server, "/d/") != d, "removing an entry changes the folder"
+    assert etag_of(server, "/") == root
+    d = etag_of(server, "/d/")
+    fs(server, {"op": "move", "path": "/d/b.txt", "to": "/d/c.txt"})
+    assert etag_of(server, "/d/") != d, "renaming an entry changes the folder"
+    assert etag_of(server, "/") == root
+    d = etag_of(server, "/d/")
+    fs(server, {"op": "write", "path": "/d/sub/x.txt", "content": "x"})
+    assert etag_of(server, "/d/sub/") != sub, (
+        "an entry two levels down changes its folder"
+    )
+    assert etag_of(server, "/d/") == d, "but not the folder above"
+    assert etag_of(server, "/") == root
+
+
+def test_a_file_changed_in_place_changes_no_folder(server):
+    control(server, "PUT", "/tree", {"files": {"/d/a.txt": "one"}})
+    root, d, a = (etag_of(server, p) for p in ("/", "/d/", "/d/a.txt"))
+    fs(server, {"op": "write", "path": "/d/a.txt", "content": "changed"})
+    assert etag_of(server, "/d/a.txt") != a
+    assert request(server, "GET", "/d/a.txt")[1] == b"changed"
+    assert etag_of(server, "/d/") == d
+    assert etag_of(server, "/") == root
+
+
+def test_fs_ops_create_folders_on_the_way_and_are_not_client_requests(server):
+    fs(
+        server,
+        {"op": "write", "path": "/x/y/z.txt", "content": "deep"},
+        {"op": "mkdir", "path": "/x/empty"},
+    )
+    tree = control(server, "GET", "/tree")
+    assert "/x/y/z.txt" in tree and "/x/empty/" in tree
+    assert control(server, "GET", "/requests?since=0") == [], "/fs is not a request"
+    assert request(server, "GET", "/x/y/z.txt")[1] == b"deep"
+
+
+def test_webdav_operations_of_the_clients_change_the_folder_too(server):
+    """What a WebDAV client (Nextcloud) does changes the folder like any other program."""
+    control(server, "PUT", "/tree", {"files": {"/d/": None}})
+    d = etag_of(server, "/d/")
+    assert request(server, "PUT", "/d/new.txt", b"n")[0] == 201
+    assert etag_of(server, "/d/") != d
+    d = etag_of(server, "/d/")
+    assert request(server, "PUT", "/d/new.txt", b"changed in place")[0] == 204
+    assert etag_of(server, "/d/") == d
+    assert request(server, "MKCOL", "/d/sub")[0] == 201
+    assert etag_of(server, "/d/") != d
+    d = etag_of(server, "/d/")
+    assert request(server, "DELETE", "/d/sub")[0] == 204
+    assert etag_of(server, "/d/") != d

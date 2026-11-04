@@ -23,6 +23,13 @@ Two HTTP servers run in one process:
   GET    /requests?since=n   the requests received since number n
   DELETE /requests           forget the log
   POST   /auth               {"password": "...", "users": ["alice"] or null}
+  POST   /fs                 changes made behind the back of the WebDAV clients, like another
+                             program writing to the file system: {"ops": [{"op": "write",
+                             "path": "/a.txt", "content": "text"}, {"op": "delete", "path":
+                             "/b"}, {"op": "move", "path": "/c", "to": "/d"}, {"op": "mkdir",
+                             "path": "/e"}]}. Like on a POSIX file system, adding, removing
+                             or renaming an entry changes the modification time (and the etag)
+                             of the folder it is in, and only of that folder.
 
 A rule changes the answer to the requests it matches. First match wins:
 
@@ -76,7 +83,12 @@ class Node:
         self.mtime = time.time()
 
     def etag(self):
-        h = hashlib.sha1(self.data + str(self.mtime).encode()).hexdigest()
+        payload = (
+            str(self.mtime).encode()
+            if self.is_dir
+            else self.data + str(self.mtime).encode()
+        )
+        h = hashlib.sha1(payload).hexdigest()
         return f'"{h[:16]}"'
 
 
@@ -108,11 +120,22 @@ class State:
         prefix = "/" if path == "/" else path + "/"
         return sorted(p for p in self.nodes if p != path and p.startswith(prefix))
 
+    def touch_parent(self, path):
+        """Adding, removing or renaming an entry changes the mtime of the folder it is in
+        (and only of that folder), as on a POSIX file system. Changing a file in place does
+        not change the folder."""
+        par = self.nodes.get(parent(path))
+        if par is not None:
+            par.mtime = max(time.time(), par.mtime + 0.001)
+
     def put(self, path, data):
         """Create or replace a file. Returns False if the parent is missing."""
         if parent(path) not in self.nodes or not self.nodes[parent(path)].is_dir:
             return False
+        new = path not in self.nodes
         self.nodes[path] = Node(False, data)
+        if new:
+            self.touch_parent(path)
         return True
 
     def makedirs(self, path):
@@ -121,16 +144,19 @@ class State:
             cur += "/" + part
             if cur not in self.nodes:
                 self.nodes[cur] = Node(True)
+                self.touch_parent(cur)
 
     def delete(self, path):
         for p in [path, *self.descendants(path)]:
             del self.nodes[p]
+        self.touch_parent(path)
 
     def copy(self, src, dst):
         for p in [src, *self.descendants(src)]:
             n = self.nodes[p]
             new = Node(n.is_dir, n.data)
             self.nodes[dst + p[len(src) :]] = new
+        self.touch_parent(dst)
 
     def find_rule(self, method, path, user, depth=None):
         for rule in self.rules:
@@ -347,6 +373,7 @@ class DavHandler(BaseHTTPRequestHandler):
         if parent(path) not in STATE.nodes:
             return 409, "parent missing", {}
         STATE.nodes[path] = Node(True)
+        STATE.touch_parent(path)
         return 201, "", {}
 
     def dav_DELETE(self, path, body):
@@ -430,6 +457,22 @@ class ControlHandler(BaseHTTPRequestHandler):
                 data["id"] = STATE.rule_counter
                 STATE.rules.append(data)
                 return self.send_json({"id": data["id"]})
+            if url.path == "/fs":
+                for op in data.get("ops", []):
+                    kind, path = op["op"], normalize(op.get("path", "/"))
+                    if kind == "write":
+                        STATE.makedirs(parent(path))
+                        STATE.put(path, op["content"].encode())
+                    elif kind == "mkdir":
+                        STATE.makedirs(path)
+                    elif kind == "delete":
+                        STATE.delete(path)
+                    elif kind == "move":
+                        dst = normalize(op["to"])
+                        STATE.makedirs(parent(dst))
+                        STATE.copy(path, dst)
+                        STATE.delete(path)
+                return self.send_json({"ok": True})
             if url.path == "/auth":
                 STATE.password = data.get("password", "test")
                 STATE.users = data.get("users")

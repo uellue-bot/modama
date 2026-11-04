@@ -55,20 +55,15 @@ cold-cache and two-levels-down cases are inconclusive on 33/35 (Nextcloud never 
 folder: skip, `n/a`). The refused rename within the storage answers 500 on every version (not part of the patch).
 Results: `scratchpad/matrix-23/`, `scratchpad/matrix-new/` of this session (JSON and logs per version).
 
-## Designed, not applied: tests of propagation of back-end changes (user request)
+## Applied: tests of propagation of back-end changes (part `propagation`, P8)
 
 Requirement: changes made behind Nextcloud's back reach the user within seconds; long-running inconsistencies stay as
-expected-failing tests (not to be fixed now). Measurements are in the requirements, 2.6. Prepared files (in the backup):
-
-* `scratchpad/p8/apply_stub_changes.py`: makes the stub behave like a POSIX file system (a folder's mtime/etag changes
-  when an entry is added, removed or renamed in it, not when a file changes in place) and adds the control `POST /fs`.
-  Run it when no test stack uses the stub.
-* add to `nctest/stubclient.py`: `def fs(self, *ops): self._call("POST", "/fs", {"ops": list(ops)})`
-* `scratchpad/p8/test_p8_propagation.py`: 10 tests, part `propagation` (5 web view, 5 sync client, 5 s limit).
-* then: unit tests of the new stub behaviour in `test_davstub.py`, `expectations/propagation.toml` from observed
-  results (23.0.3 stock/patched: web all pass, client: root, added/deleted in top-level folder pass, changed in place and
-  two levels down fail; 35.0.2 stock: client top-level folder and deeper fail), run the tests, commit.
-* measurement scripts: `scratchpad/propagation_probe.py`, `propagation_probe2.py` (use `scratchpad/expdir`).
+expected-failing tests (not to be fixed now). Measurements and the version boundary are in the requirements, 2.6.
+The stub behaves like a POSIX file system (a folder's mtime/etag changes when an entry is added, removed or renamed
+in it, not when a file changes in place) and has the control `POST /fs` (`stub.fs(...)`); `test_p8_propagation.py`
+has 10 tests (5 web view, 5 sync client, 5 s limit), `expectations/propagation.toml` the rows for 23.0.3
+stock/patched and stock 28/31/33/35. Verified on all of them (2026-11-04). Measurement scripts of the first
+session: `scratchpad/propagation_probe.py`, `propagation_probe2.py` in the backup.
 
 ## Findings worth remembering
 

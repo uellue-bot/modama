@@ -49,3 +49,10 @@ class Stub:
 
     def auth(self, password="test", users=None):
         self._call("POST", "/auth", {"password": password, "users": users})
+
+    def fs(self, *ops):
+        """Change the back-end behind the backs of the WebDAV clients, like another program
+        writing to the file system: fs({"op": "write", "path": "/a.txt", "content": "x"},
+        {"op": "delete", "path": "/b"}, {"op": "move", "path": "/c", "to": "/d"},
+        {"op": "mkdir", "path": "/e"}). Not logged as requests; see davstub.py."""
+        self._call("POST", "/fs", {"ops": list(ops)})
