@@ -176,6 +176,22 @@ Inside our control (but changes need coordination):
 
 [answered] **Changes behind Nextcloud's back reach the user within seconds at most.** Files change in the file system that Nextcloud shows as an external storage (instruments and other protocols write there, other users' changes arrive through the back-end) and Nextcloud keeps its own cache of what it saw. The user, in the browser and in the sync clients, has to see such a change (a new file, a deleted file, changed content, a renamed file, nested changes) within seconds, ideally at once. Longer-running inconsistencies are not to be fixed now, but they have to be kept as tests that are expected to fail, so that they can be fixed later. Related: Nextcloud's background jobs (#131) and the mount option `filesystem_check_changes`.
 
+[author's measurement, 2026-11-04, stock Nextcloud, mount option `filesystem_check_changes` = 1 as in production, back-end simulated by the test stub with POSIX-like folder timestamps; the real WSGIDAV on NFS is not yet confirmed]
+
+- **Web view** (the user lists a folder or downloads a file): new, deleted, changed and renamed files, also in a nested folder the user lists, show up within 1 to 2.4 s on 23.0.3 and under 1 s on 35.0.2.
+- **Sync client** (polls the root and descends where an etag changed). Time until the client sees the change:
+
+  | change | 23.0.3 | 35.0.2 |
+  |---|---|---|
+  | file added or changed directly in the root | about 1 s | under 0.5 s |
+  | file added in a top-level folder | 2.8 s | not within 20 s |
+  | file deleted in a top-level folder | 1.5 s | not within 20 s |
+  | file changed in place in a top-level folder | not within 20 s | not within 20 s |
+  | file added two levels down | not within 20 s | not within 20 s |
+
+- Cause: Nextcloud checks only the folder that is accessed, and a folder's timestamp changes only when an entry is added, removed or renamed in it. A change deeper down, or in place, changes no folder the client looks at, so the client learns of it only when someone opens that folder or a background scan runs (#131). On 23 additions and deletions one level down propagated as a side effect of how it scans child folders for sizes; 35 does not do that. The other value of the mount option ("always") changes nothing.
+- Consequence for the upgrade: files that arrive in project folders reach sync clients later on 35 than on 23. The tests of the part `propagation` (to be added) keep this as expected failures.
+
 Figures seen in the record: user quota 500 MB, chunk size 200 MB, timeouts 3600 s, uploads tested up to 5 GB, a downloaded file of about 2 TB (#59), cron `cronjob_scan_files` 1500. [answered] Time to fix: hours for a severe vulnerability (remote code execution without logging in), measured from publication to a live, tested image. That is the target for any upstream security upgrade. [answered] Users: double-digit, most on the web. [answered] No performance requirement for the upgraded system for now: the principal checks by hand after the upgrade, and any issues are fixed in a next step. [unknown] A memory limit, and the time for the upgrade itself (data scan); the principal considers the migration "quick" and not a worry for now.
 
 ### 2.7 Testing, installation and service   [partly assumed]
