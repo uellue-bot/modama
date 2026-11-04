@@ -1,0 +1,19 @@
+# Part 20-dav-errors: a back-end 500/502 must not take the external storage offline.
+# Tests not listed per name share the rows below; the controls pass everywhere.
+part = "dav-errors"
+
+[[expect]]
+version = "23.0.3"
+variant = "stock"
+outcome = "fail"
+issue = "#13/#35: a back-end 500 or 502 puts the external storage offline"
+
+[[expect]]
+version = "23.0.3"
+variant = "parts"
+outcome = "pass"
+
+[[expect]]
+version = "23.0.3"
+variant = "patched"
+outcome = "pass"
