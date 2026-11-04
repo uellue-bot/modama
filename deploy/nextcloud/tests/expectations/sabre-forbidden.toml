@@ -1,0 +1,20 @@
+part = "sabre-forbidden"
+
+# The listing of a parent fails when the properties of a child folder cannot be computed
+# because a 403 comes up while Nextcloud scans that child (ForbiddenException inside
+# getPropertiesByNode): 500 on stock, 207 with the part.
+[[expect]]
+version = "23.0.3"
+variant = "stock"
+outcome = "fail"
+issue = "75acc3f7: a forbidden entry in a sub-folder makes the listing of its parent fail with 500"
+
+[[expect]]
+version = "23.0.3"
+variant = "parts"
+outcome = "pass"
+
+[[expect]]
+version = "23.0.3"
+variant = "patched"
+outcome = "pass"
