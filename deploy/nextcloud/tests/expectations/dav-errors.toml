@@ -17,3 +17,13 @@ outcome = "pass"
 version = "23.0.3"
 variant = "patched"
 outcome = "pass"
+
+# The cause of a back-end 5xx is findable in nextcloud.log on every variant: on stock Sabre
+# logs the ServiceUnavailable it gets (level 4, app webdav); with the part the patch's own
+# warning replaces that, because the exception is no longer one. The test guards that the part
+# does not make the cause invisible: it is not a reproduction.
+[[expect]]
+version = "23.0.3"
+variant = "stock"
+test = "test_an_operator_can_find_the_cause_*"
+outcome = "pass"

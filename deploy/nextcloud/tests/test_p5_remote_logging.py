@@ -37,14 +37,28 @@ def wait_for_entries(nc, mark, needle, tries=8):
     return found
 
 
-def assert_logged(nc, mark, needle, response, what):
+def assert_logged(nc, mark, needle, response, what, text):
+    """The request left an entry of app "remote" that says why (`text` is in its message)."""
     found = wait_for_entries(nc, mark, needle)
     assert found, (
         f"RemoteException not logged: {needle} answered {response.status} ({what}) "
         f"but nextcloud.log has no entry of app 'remote' for it. "
         f"Entries since the request: {nc.log_since(mark)}"
     )
+    assert any(
+        text in str(e.get("message")) + str(e.get("exception")) for e in found
+    ), f"the entry for {needle} does not say why ({text!r} expected): {found}"
+    # written at level 3 (error): visible at the default level 2 of the stack and of production
+    assert all(e["level"] >= 2 for e in found), found
     return found
+
+
+@pytest.fixture(autouse=True)
+def default_loglevel(nc):
+    """Precondition: the stack runs at the default log level (2, warning), as in production."""
+    configured = nc.occ("config:system:get", "loglevel", check=False).stdout.strip()
+    if int(configured or 2) != 2:
+        pytest.skip(f"precondition: loglevel is {configured}, not the default 2")
 
 
 @PART
@@ -57,18 +71,17 @@ def test_unknown_service_is_logged(nc, headers):
     path = "/remote.php/nctest-nosuchservice/x"
     mark = nc.log_mark()
     r = nc.http("GET", path, headers=headers)
-    # status: webdav-xml 503; error page 200 (printErrorPage with code 0), a stock quirk
-    assert r.status in (200, 503), (r.status, r.text[:300])
-    found = assert_logged(nc, mark, path, r, "unknown service, 'App not installed'")
-    assert any(
-        "App not installed" in str(e.get("message")) + str(e.get("exception"))
-        for e in found
-    ), found
-    # the entries are written at level 3 (error), so they show at the default level 2
-    # (warning) of the stack and of production; "loglevel" is not set explicitly
-    configured = nc.occ("config:system:get", "loglevel", check=False).stdout.strip()
-    assert int(configured or 2) == 2, configured
-    assert all(e["level"] >= 2 for e in found), found
+    # Status: the WebDAV branch always answers 503 (ServiceUnavailable "Exception: ..."). The
+    # error-page branch calls printErrorPage($message, '', code 0); stock Nextcloud answers
+    # HTTP 200 with an error page for code 0 on 23 and may answer 503 elsewhere. That is
+    # stock behaviour this patch neither causes nor changes, so both are tolerated there.
+    if headers:
+        assert r.status == 503, (r.status, r.text[:300])
+    else:
+        assert r.status in (200, 503), (r.status, r.text[:300])
+    assert_logged(
+        nc, mark, path, r, "unknown service, 'App not installed'", "App not installed"
+    )
 
 
 @PART
@@ -84,17 +97,29 @@ def test_503_pending_upgrade_is_logged(nc, headers):
         mark = nc.log_mark()
         r = nc.http("GET", path, headers=headers)
         assert r.status == 503, (r.status, r.text[:300])
-        assert_logged(nc, mark, path, r, "503 Service unavailable, upgrade pending")
+        assert_logged(
+            nc,
+            mark,
+            path,
+            r,
+            "503 Service unavailable, upgrade pending",
+            "Service unavailable",
+        )
     finally:
         nc.occ("config:system:set", "version", "--value", version)
 
 
 @PART
-def test_404_empty_path_is_logged(nc):
+@pytest.mark.parametrize(
+    "headers", [{}, {"Content-Type": "text/xml"}], ids=["error-page", "webdav-xml"]
+)
+def test_404_empty_path_is_logged(nc, headers):
     mark = nc.log_mark()
-    r = nc.http("GET", "/remote.php")
+    r = nc.http("GET", "/remote.php", headers=headers)
     assert r.status == 404, (r.status, r.text[:300])
-    assert_logged(nc, mark, "/remote.php", r, "404 Path not found, empty path")
+    assert_logged(
+        nc, mark, "/remote.php", r, "404 Path not found, empty path", "Path not found"
+    )
 
 
 @pytest.mark.parametrize(

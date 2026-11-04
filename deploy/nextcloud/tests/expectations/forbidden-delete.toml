@@ -1,13 +1,14 @@
 part = "forbidden-delete"
 
-# Expectations are per part, not per test: every test marked with this part is expected
-# to fail on stock. The controls in test_p3_forbidden_delete.py carry no marker.
+# Every test marked with this part asserts what the user gets after a refused delete or move
+# and is expected to fail on stock, except where a `test` row says otherwise. The controls in
+# test_p3_forbidden_delete.py carry no marker.
 
 [[expect]]
 version = "23.0.3"
 variant = "stock"
 outcome = "fail"
-issue = "#28/#119: a refused delete (403) leaves a stale trash entry that masks the file; a refused cross-storage move leaves the copy behind"
+issue = "#28/#119: a refused delete (403) leaves a stale trash entry that the user is offered in the trash bin and that masks the file; a refused move from the storage into the home leaves a copy that shows up at the next scan"
 
 [[expect]]
 version = "23.0.3"
@@ -18,3 +19,26 @@ outcome = "pass"
 version = "23.0.3"
 variant = "parts"
 outcome = "pass"
+
+# A refused rename within the storage does not go through the code the part changes: the
+# user is answered with a 500 (ForbiddenException page) on every variant; the file stays.
+[[expect]]
+version = "23.0.3"
+variant = "stock"
+test = "test_refused_rename_is_answered_with_403"
+outcome = "fail"
+issue = "a refused rename within the storage is answered with a 500 instead of a 403 (not part of this patch part)"
+
+[[expect]]
+version = "23.0.3"
+variant = "parts"
+test = "test_refused_rename_is_answered_with_403"
+outcome = "fail"
+issue = "not fixed by the patch part: a rename does not go through Common::moveFromStorage"
+
+[[expect]]
+version = "23.0.3"
+variant = "patched"
+test = "test_refused_rename_is_answered_with_403"
+outcome = "fail"
+issue = "not fixed by the patch part: a rename does not go through Common::moveFromStorage"

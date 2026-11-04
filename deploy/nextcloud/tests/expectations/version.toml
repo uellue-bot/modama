@@ -1,4 +1,4 @@
-# Part 00-version. Only test_a_bumped_revision_forces_the_update is tied to this file (the
+# Part 00-version. Only test_the_image_has_a_patch_revision is tied to this file (the
 # only test marked @pytest.mark.part("version")). Stock has no fifth version field, so a
 # changed patch set cannot be rolled out. The other tests of test_p7_version.py are
 # variant-independent: the premise and comparison tests pass everywhere, the two tests of
@@ -8,17 +8,17 @@
 part = "version"
 
 [[expect]]
-version = "*"
+version = "23.0.3"
 variant = "stock"
 outcome = "fail"
 issue = "no patch revision: a changed patch set with the same Nextcloud version is not applied from the image to the volume"
 
 [[expect]]
-version = "*"
+version = "23.0.3"
 variant = "patched"
 outcome = "pass"
 
 [[expect]]
-version = "*"
+version = "23.0.3"
 variant = "parts"
 outcome = "pass"
