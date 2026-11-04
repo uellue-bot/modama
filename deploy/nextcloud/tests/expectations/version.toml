@@ -5,10 +5,14 @@
 # the latent defect (revision 10 vs 9, `version_greater`) fail everywhere and are strict
 # xfail in the code, because rows have no test key: latent defect, no fix in the patch,
 # revision 10 is treated as a downgrade.
+#
+# Stock: no version has the field (23.0.3, 28.0.14, 31.0.14, 33.0.10, 35.0.2, 2026-11-04);
+# the control test_control_the_entrypoint_rolls_out_a_bumped_fifth_field shows that the
+# entrypoints of all these versions honour a fifth field once it is there.
 part = "version"
 
 [[expect]]
-version = "23.0.3"
+version = "*"
 variant = "stock"
 outcome = "fail"
 issue = "no patch revision: a changed patch set with the same Nextcloud version is not applied from the image to the volume"

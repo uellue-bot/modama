@@ -2,10 +2,18 @@ part = "forbidden-delete"
 
 # Every test marked with this part asserts what the user gets after a refused delete or move
 # and is expected to fail on stock, except where a `test` row says otherwise. The controls in
-# test_p3_forbidden_delete.py carry no marker.
+# test_p3_forbidden_delete.py carry no marker. Of several `test` rows that match, the first
+# in this file wins.
+#
+# Stock versions run so far (2026-11-04): 23.0.3, 28.0.14, 31.0.14, 33.0.10, 35.0.2.
+# Needed on every version: the move from the storage into the home whose delete of the
+# source is refused (the copy in the home shows up at the next scan). Upstream handles a
+# refused delete since 28: the file stays listed and readable, the trash bin does not offer
+# it, other files stay deletable (33+ leave a row in oc_files_trash that nothing shows to
+# the user).
 
 [[expect]]
-version = "23.0.3"
+version = "*"
 variant = "stock"
 outcome = "fail"
 issue = "#28/#119: a refused delete (403) leaves a stale trash entry that the user is offered in the trash bin and that masks the file; a refused move from the storage into the home leaves a copy that shows up at the next scan"
@@ -20,10 +28,19 @@ version = "23.0.3"
 variant = "parts"
 outcome = "pass"
 
-# A refused rename within the storage does not go through the code the part changes: the
-# user is answered with a 500 (ForbiddenException page) on every variant; the file stays.
+# The move case first: it has "delete" in its name and must not match the rows below it.
 [[expect]]
-version = "23.0.3"
+version = "*"
+variant = "stock"
+test = "test_move_to_home_*"
+outcome = "fail"
+issue = "#119: a move from the storage into the home whose delete of the source is refused leaves a copy in the home that shows up at the next scan"
+
+# A refused rename within the storage does not go through the code the part changes: the
+# user is answered with a 500 (ForbiddenException page) on every variant and version; the
+# file stays.
+[[expect]]
+version = "*"
 variant = "stock"
 test = "test_refused_rename_is_answered_with_403"
 outcome = "fail"
@@ -42,3 +59,29 @@ variant = "patched"
 test = "test_refused_rename_is_answered_with_403"
 outcome = "fail"
 issue = "not fixed by the patch part: a rename does not go through Common::moveFromStorage"
+
+# Refused deletes of a file or a folder, repeated, and the neighbouring files: handled by
+# stock since 28.
+[[expect]]
+version = "28.0.14"
+variant = "stock"
+test = "*delete*"
+outcome = "pass"
+
+[[expect]]
+version = "31.0.14"
+variant = "stock"
+test = "*delete*"
+outcome = "pass"
+
+[[expect]]
+version = "33.0.10"
+variant = "stock"
+test = "*delete*"
+outcome = "pass"
+
+[[expect]]
+version = "35.0.2"
+variant = "stock"
+test = "*delete*"
+outcome = "pass"

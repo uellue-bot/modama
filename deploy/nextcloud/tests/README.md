@@ -117,7 +117,11 @@ issue = "#35: a back-end 500 puts the external storage offline"
 ```
 
 A row can name tests with the optional key `test`, a glob on the test's name with its
-parameters (`test = "test_backend_5xx_*[MOVE-*]"`); such a row wins over a row without one.
+parameters (`test = "test_backend_5xx_*[[]MOVE-*"`: a `[` has to be written `[[]`, it would
+start a character class); such a row wins over a row without one, and of several `test`
+rows that match, the first in the file wins. A row with `version = "*"` on `stock` says "the
+part is still needed on every version": a newer version that no longer shows the issue is
+reported NOT REPRODUCED, which is the signal to look for.
 
 A test **without** a part marker that uses the stack is a *control*: it has to pass on
 every variant (it shows the harness and Nextcloud work as the test assumes). A control

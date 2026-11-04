@@ -1,9 +1,14 @@
 # Part 20-dav-errors: a back-end 500/502 must not take the external storage offline.
 # Tests not listed per name share the rows below; the controls pass everywhere.
+#
+# Stock: needed on every version run so far (23.0.3, 28.0.14, 31.0.14, 33.0.10, 35.0.2,
+# 2026-11-04): a 500 or 502 to MKCOL, DELETE or to the PROPFIND that checks a folder takes
+# the storage offline and the user (a sync client) gets 503 for the whole storage. "*" says
+# "still needed": a newer version that no longer shows the issue is reported NOT REPRODUCED.
 part = "dav-errors"
 
 [[expect]]
-version = "23.0.3"
+version = "*"
 variant = "stock"
 outcome = "fail"
 issue = "#13/#35: a back-end 500 or 502 puts the external storage offline"
@@ -18,12 +23,20 @@ version = "23.0.3"
 variant = "patched"
 outcome = "pass"
 
-# The cause of a back-end 5xx is findable in nextcloud.log on every variant: on stock Sabre
-# logs the ServiceUnavailable it gets (level 4, app webdav); with the part the patch's own
-# warning replaces that, because the exception is no longer one. The test guards that the part
-# does not make the cause invisible: it is not a reproduction.
+# The cause of a back-end 5xx is findable in nextcloud.log on every variant and version: on
+# stock Sabre logs the ServiceUnavailable it gets (level 4, app webdav); with the part the
+# patch's own warning replaces that, because the exception is no longer one. The test guards
+# that the part does not make the cause invisible: it is not a reproduction.
 [[expect]]
-version = "23.0.3"
+version = "*"
 variant = "stock"
 test = "test_an_operator_can_find_the_cause_*"
+outcome = "pass"
+
+# 28.0.14 only: a 500/502 to MOVE leaves the storage usable (MKCOL, DELETE and the folder
+# check do not); 31+ take it offline again. Not investigated why 28 is different.
+[[expect]]
+version = "28.0.14"
+variant = "stock"
+test = "test_backend_5xx_on_a_change_*[[]MOVE-*"
 outcome = "pass"

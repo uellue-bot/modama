@@ -1,11 +1,14 @@
 part = "remote-logging"
 
 # Stock remote.php does not log a RemoteException (404 "Path not found", 503 "Service
-# unavailable"); the part logs it in both branches. The control test (an ordinary
-# exception is logged) has no part marker and passes everywhere.
+# unavailable", "App not installed"); the part logs it in both branches. The control test
+# (an ordinary exception is logged) has no part marker and passes everywhere.
+#
+# Stock: needed on every version run so far (23.0.3, 28.0.14, 31.0.14, 33.0.10, 35.0.2,
+# 2026-11-04): nothing is logged. "*" says "still needed".
 
 [[expect]]
-version = "23.0.3"
+version = "*"
 variant = "stock"
 outcome = "fail"
 issue = "RemoteException not logged: 404/503 answers of remote.php leave no entry in nextcloud.log"

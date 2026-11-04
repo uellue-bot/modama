@@ -1,6 +1,8 @@
 # What the tests of 40-sabre-forbidden are expected to do. Every test asserts what the user
 # needs (the storage stays listable and readable, refused content is not exposed); a test
 # whose situation did not come about (the back-end was not asked) skips: inconclusive.
+#
+# Stock versions run so far (2026-11-04): 23.0.3, 28.0.14, 31.0.14, 33.0.10, 35.0.2.
 part = "sabre-forbidden"
 
 # A refused entry met while Nextcloud scans a child folder, and a refused folder two
@@ -44,3 +46,43 @@ variant = "patched"
 test = "test_a_refused_folder_itself_at_a_cold_cache"
 outcome = "fail"
 issue = "not fixed by the patch part: the exception is raised in getNodeForPath, outside the hunk"
+
+# 28 and 31: the listing works, but a refused file met while scanning a child folder is
+# fetched from the back-end ("refused content was fetched from the back-end"). The refused
+# folder itself (cold cache, two levels down) is handled.
+[[expect]]
+version = "28.0.14"
+variant = "stock"
+outcome = "fail"
+issue = "a refused file met while scanning a child folder is fetched from the back-end"
+
+[[expect]]
+version = "28.0.14"
+variant = "stock"
+test = "test_a_refused_folder_*"
+outcome = "pass"
+
+[[expect]]
+version = "31.0.14"
+variant = "stock"
+outcome = "fail"
+issue = "a refused file met while scanning a child folder is fetched from the back-end"
+
+[[expect]]
+version = "31.0.14"
+variant = "stock"
+test = "test_a_refused_folder_*"
+outcome = "pass"
+
+# 33 and 35: the child-folder case is handled. The two refused-folder cases are
+# inconclusive (skip, n/a): Nextcloud never asks the back-end for the refused folder, so
+# the tests cannot bring about their situation; no row changes that.
+[[expect]]
+version = "33.0.10"
+variant = "stock"
+outcome = "pass"
+
+[[expect]]
+version = "35.0.2"
+variant = "stock"
+outcome = "pass"
