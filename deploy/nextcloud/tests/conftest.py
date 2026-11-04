@@ -189,9 +189,10 @@ def pytest_runtest_makereport(item, call):
     else:
         verdict = "REGRESSION"
     message = ""
-    if observed in ("fail", "error") and call.excinfo is not None:
-        # why it failed, so that a test failing for a harness reason on another
-        # Nextcloud version is not mistaken for a reproduced issue
+    if observed in ("fail", "error", "skip") and call.excinfo is not None:
+        # why it failed (so that a test failing for a harness reason on another
+        # Nextcloud version is not mistaken for a reproduced issue) or skipped
+        # (which precondition was not met)
         first = (str(call.excinfo.value).strip().splitlines() or [""])[0]
         message = f"{type(call.excinfo.value).__name__}: {first}"[:400]
     item.config._nctest_results.append(
