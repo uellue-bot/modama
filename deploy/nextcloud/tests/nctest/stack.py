@@ -24,6 +24,12 @@ OCC = ["php", "-d", "memory_limit=-1", "/var/www/html/occ"]
 LOGFILE = "/var/www/html/data/nextcloud.log"
 
 
+def postgres_image(version):
+    """PostgreSQL as in production for old Nextcloud versions, a newer one where the
+    old one is no longer supported (Nextcloud 33 and later need 14 or later)."""
+    return "postgres:12" if int(version.split(".")[0]) < 31 else "postgres:16"
+
+
 class StackError(RuntimeError):
     pass
 
@@ -81,6 +87,7 @@ class Stack:
         env = dict(
             os.environ,
             NCTEST_IMAGE=self.image or "unset",
+            NCTEST_POSTGRES=postgres_image(self.version),
             NCTEST_WEB_PORT=str(self.web_port),
             NCTEST_CONTROL_PORT=str(self.control_port),
         )

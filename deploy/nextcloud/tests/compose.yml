@@ -7,13 +7,16 @@
 # variables below. Do not run it by hand without them.
 #
 #   NCTEST_IMAGE         the Nextcloud image under test
+#   NCTEST_POSTGRES      the PostgreSQL image, new enough for that Nextcloud version
 #   NCTEST_WEB_PORT      Nextcloud on localhost
 #   NCTEST_CONTROL_PORT  control interface of the WebDAV stub on localhost
 services:
   db:
-    image: postgres:12
+    image: ${NCTEST_POSTGRES}
     environment:
       POSTGRES_PASSWORD: password
+      # newer Nextcloud versions do not create the database themselves
+      POSTGRES_DB: nextcloud
       PGDATA: /var/lib/postgresql/data/pgdata
     tmpfs:
       - /var/lib/postgresql/data
