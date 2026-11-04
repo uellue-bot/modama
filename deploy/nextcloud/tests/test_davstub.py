@@ -222,3 +222,30 @@ def test_request_log_and_reset(server):
     control(server, "POST", "/reset")
     assert control(server, "GET", "/rules") == []
     assert request(server, "GET", "/a")[0] == 404
+
+
+def test_rule_matches_the_depth_header(server):
+    control(server, "PUT", "/tree", {"files": {"/d/f.txt": "x"}})
+    control(
+        server,
+        "POST",
+        "/rules",
+        {"method": "PROPFIND", "path": "/d", "depth": "1", "status": 403},
+    )
+    assert (
+        request(server, "PROPFIND", "/d/", headers={"Depth": "0"})[0] == 207
+    )  # the folder can be stat-ed
+    assert (
+        request(server, "PROPFIND", "/d/", headers={"Depth": "1"})[0] == 403
+    )  # but not listed
+
+
+def test_mkcol_with_a_body_is_refused(server):
+    assert request(server, "MKCOL", "/d", b"<weird/>")[0] == 415
+    assert request(server, "MKCOL", "/d")[0] == 201
+
+
+def test_propfind_with_a_malformed_body_is_refused(server):
+    assert request(server, "PROPFIND", "/", b"<d:propfind", {"Depth": "0"})[0] == 400
+    body = b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:allprop/></d:propfind>'
+    assert request(server, "PROPFIND", "/", body, {"Depth": "0"})[0] == 207

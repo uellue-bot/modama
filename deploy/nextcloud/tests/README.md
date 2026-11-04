@@ -24,6 +24,7 @@ Needs Docker with Compose 2.20 or later and Python 3.11 or later. The tests inst
 | `--variant parts:dav-errors,forbidden-delete` | with only these parts (name or file name without `.patch`) |
 | `--variant image:<tag>` | an existing image, e.g. the one built from `../Dockerfile` |
 | `--slot N` | stack number, see below (default 0) |
+| `--only-part NAME` | only the tests marked with this patch part, not the controls |
 | `--keep-stack` / `--reuse-stack` | leave the stack running / use the one that is running |
 | `--nctest-report FILE` | results as JSON |
 
@@ -31,6 +32,22 @@ Images are built on first use (`nctest/nextcloud:<version>-<stock|p<hash>>`, the
 of the patch parts, so a changed patch is a new image). A first start of a stack takes
 about 40 s, mostly Nextcloud installing itself; with `--reuse-stack` a later run starts
 immediately.
+
+### The matrix
+
+`python -m nctest.matrix` runs the suite for several versions and variants side by side
+(one slot per job) and prints one table of what each test did:
+
+```bash
+.venv/bin/python -m nctest.matrix --versions 23.0.3,35.0.2 --variants stock,patched,parts --jobs 4 --out /tmp/matrix
+```
+
+`parts` stands for one job per patch part, with only that part applied and only that
+part's tests. A cell is the observed outcome, `pass` or `fail`; a mark shows where it
+differs from the expectation: `!` REGRESSION (expected to pass), `?` NOT REPRODUCED
+(expected to fail but passed: the patch part may not be needed on this version), `+` no
+expectation yet. Logs and JSON reports of every job are in `--out`. A full run of the
+suite on 23.0.3 takes about 4 minutes on stock and 5 on patched.
 
 ### Slots
 
@@ -67,7 +84,10 @@ def test_backend_500_does_not_take_the_storage_offline(nc, stub):
 
 `nc` is the stack: `occ(...)`, `sql(query)`, `dav(user, pw, method, path)`, `http(...)`,
 `create_user`, `add_storage`, `log_mark()` / `log_since(mark)` for `nextcloud.log`, and
-`stub`. What a test creates is removed again afterwards, and the stub is reset. Use
+`stub`. What a test creates is removed again afterwards, and the stub is reset.
+`add_storage` gives every storage a back-end user name of its own: storages with the same
+host, root and user share a row of `oc_storages`, and with it the file cache and the
+"offline" state, which leaks from one test into the next. Use
 `stub` for the back-end: `seed`, `tree`, `rule`, `requests`, `mark`, `auth`. Read the
 code in `nctest/stack.py` and `nctest/stubclient.py`; they are short.
 
@@ -95,6 +115,14 @@ variant = "stock"             # stock | patched | parts (any parts: variant cont
 outcome = "fail"              # pass | fail
 issue = "#35: a back-end 500 puts the external storage offline"
 ```
+
+A row can name tests with the optional key `test`, a glob on the test's name with its
+parameters (`test = "test_backend_5xx_*[MOVE-*]"`); such a row wins over a row without one.
+
+A test **without** a part marker that uses the stack is a *control*: it has to pass on
+every variant (it shows the harness and Nextcloud work as the test assumes). A control
+that is a known defect carries `@pytest.mark.xfail(strict=True, reason=...)` and is
+expected to fail.
 
 A test expected to fail is run as a strict `xfail`: it fails as expected ("reproduced"),
 or it passes and is reported as **NOT REPRODUCED**. A test that does not do what the

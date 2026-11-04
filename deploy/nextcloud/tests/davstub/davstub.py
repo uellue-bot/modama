@@ -29,6 +29,7 @@ A rule changes the answer to the requests it matches. First match wins:
   {"method": "DELETE",        # or "*"
    "path": "/locked/*",       # glob on the path; a folder also matches its children
    "user": "alice",           # optional: only for this authenticated user
+   "depth": "1",              # optional: only for requests with this Depth header
    "status": 403,             # default 500
    "body": "text",            # optional
    "headers": {"X": "y"},     # optional
@@ -50,6 +51,7 @@ import json
 import sys
 import threading
 import time
+import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 from xml.sax.saxutils import escape
@@ -130,11 +132,13 @@ class State:
             new = Node(n.is_dir, n.data)
             self.nodes[dst + p[len(src) :]] = new
 
-    def find_rule(self, method, path, user):
+    def find_rule(self, method, path, user, depth=None):
         for rule in self.rules:
             if rule["method"] not in ("*", method):
                 continue
             if rule.get("user") not in (None, user):
+                continue
+            if rule.get("depth") not in (None, depth):
                 continue
             pat = rule["path"]
             if not (
@@ -259,7 +263,7 @@ class DavHandler(BaseHTTPRequestHandler):
                 401, "unauthorized", {"WWW-Authenticate": 'Basic realm="davstub"'}
             )
         with STATE.lock:
-            rule = STATE.find_rule(self.command, path, user)
+            rule = STATE.find_rule(self.command, path, user, self.headers.get("Depth"))
         if rule:
             if rule.get("delay"):
                 time.sleep(rule["delay"])
@@ -297,6 +301,11 @@ class DavHandler(BaseHTTPRequestHandler):
         return 200, "", {"DAV": "1, 2", "Allow": allow}
 
     def dav_PROPFIND(self, path, body):
+        if body.strip():
+            try:
+                ET.fromstring(body)
+            except ET.ParseError:
+                return 400, "request body is not well-formed XML", {}
         node = STATE.nodes.get(path)
         if node is None:
             return 404, "not found", {}
@@ -331,6 +340,8 @@ class DavHandler(BaseHTTPRequestHandler):
         return (204 if existed else 201), "", {}
 
     def dav_MKCOL(self, path, body):
+        if body:
+            return 415, "MKCOL with a body is not supported", {}
         if path in STATE.nodes:
             return 405, "exists", {}
         if parent(path) not in STATE.nodes:
@@ -479,12 +490,18 @@ class ControlHandler(BaseHTTPRequestHandler):
         return out
 
 
+class QuietServer(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):
+            super().handle_error(request, client_address)
+
+
 class Running:
     """Both servers, running in threads. Use port 0 to let the system choose."""
 
     def __init__(self, dav_port=8080, control_port=8081, host="127.0.0.1"):
-        self.dav = ThreadingHTTPServer((host, dav_port), DavHandler)
-        self.control = ThreadingHTTPServer((host, control_port), ControlHandler)
+        self.dav = QuietServer((host, dav_port), DavHandler)
+        self.control = QuietServer((host, control_port), ControlHandler)
         for srv in (self.dav, self.control):
             srv.daemon_threads = True
             threading.Thread(target=srv.serve_forever, daemon=True).start()

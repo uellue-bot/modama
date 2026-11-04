@@ -11,6 +11,7 @@ import json
 import os
 import re
 import subprocess
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -226,11 +227,14 @@ class Stack:
         """Add an external storage for all users; returns its id.
 
         By default a WebDAV storage on the stub with the stock authentication
-        mechanism, so that tests do not depend on our own mechanism.
+        mechanism, so that tests do not depend on our own mechanism, and with a
+        back-end user name of its own (the stub accepts any user name).
         """
         cfg = {"host": "http://backend:8080/", "root": "", "secure": "false"}
         if auth == "password::password":
-            cfg.update(user="test", password="test")
+            # Storages with the same host, root and user share one row of oc_storages,
+            # and with it the "offline" state: give each storage a user of its own.
+            cfg.update(user=f"be_{uuid.uuid4().hex[:8]}", password="test")
         cfg.update(config or {})
         args = ["files_external:create"]
         for key, value in cfg.items():
