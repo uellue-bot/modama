@@ -1,0 +1,13 @@
+Patch part 00-version.
+Version bump. Appends a fifth field to the version so that the image's entrypoint sees a newer version and runs `occ upgrade` when only this patch set changed. Has to match the version of the base image. See docs/guide/src/upgrade.md.
+
+diff -ruN ./1/version.php ./0/version.php
+--- ./1/version.php 2021-05-10 14:04:00.866272978 +0000
++++ ./0/version.php 2021-05-10 13:49:19.476362363 +0000
+@@ -1,5 +1,5 @@
+ <?php 
+-$OC_Version = array(23,0,3,2);
++$OC_Version = array(23,0,3,2,7);
+ $OC_VersionString = '23.0.3';
+ $OC_Edition = '';
+ $OC_Channel = 'stable';

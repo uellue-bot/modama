@@ -49,9 +49,12 @@ A production system should increase the number of permitted inotify watches to m
 
 # How to upgrade Nextcloud
 
-Currently, the additional auth mechanism that avoids saving user credentials in
-the database is contained in nextcloud.patch. This patch is applied as part of
-building the Docker image until this change is possibly upstreamed in the future.
+Our changes to Nextcloud are kept as one patch file per purpose in
+`deploy/nextcloud/patches/`: the additional auth mechanism that avoids saving user
+credentials in the database, the handling of errors from the WebDAV back-end, and a
+few smaller ones. Each file starts with a description and the tracker items it belongs
+to. The files are applied in name order as part of building the Docker image, until
+the changes are possibly upstreamed in the future.
 
 In the Nextcloud Docker image there is a "baked in" version of the source code
 in /usr/src/nextcloud and the "production" version of the source code in

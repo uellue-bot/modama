@@ -1,0 +1,22 @@
+Patch part 40-sabre-forbidden.
+sabre/dav in 3rdparty: a ForbiddenException while listing a collection no longer fails the whole PROPFIND; the forbidden folder shows up as an entry. Commit 75acc3f7.
+
+diff -ur ./1/3rdparty/sabre/dav/lib/DAV/Server.php ./0/3rdparty/sabre/dav/lib/DAV/Server.php
+--- ./1/3rdparty/sabre/dav/lib/DAV/Server.php    2022-03-21 13:02:49.000000000 +0000
++++ ./0/3rdparty/sabre/dav/lib/DAV/Server.php    2023-09-28 13:29:53.602723446 +0000
+@@ -981,7 +981,14 @@
+ 
+         foreach ($propFindRequests as $propFindRequest) {
+             list($propFind, $node) = $propFindRequest;
+-            $r = $this->getPropertiesByNode($propFind, $node);
++            try {
++                $r = $this->getPropertiesByNode($propFind, $node);
++            } catch (\OCP\Files\ForbiddenException $e) {
++                // We pretend that we got sth.
++                // As a result, Nextcloud will show the forbidden folder as a sort-of
++                // ghost file.
++                $r = 1;
++            }
+             if ($r) {
+                 $result = $propFind->getResultForMultiStatus();
+                 $result['href'] = $propFind->getPath();

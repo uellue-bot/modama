@@ -107,5 +107,14 @@ COPY ./nextcloud-config.json /nextcloud-config.json
 COPY ./externalstorage.json /externalstorage.json
 COPY ./applyconfig.py /applyconfig.py
 
-COPY ./nextcloud.patch /usr/src/nextcloud.patch
-RUN cd /usr/src/nextcloud/ && patch -p2 -l --verbose < ../nextcloud.patch
+# Our changes to Nextcloud, one file per purpose, applied in file name order. Each
+# file starts with a description and the tracker items it belongs to.
+# --no-backup-if-mismatch: patch would otherwise leave *.orig copies of the original
+# source in the code tree when a hunk applies at an offset.
+COPY ./patches/ /usr/src/nextcloud-patches/
+RUN set -eu; \
+    cd /usr/src/nextcloud/; \
+    for p in /usr/src/nextcloud-patches/*.patch; do \
+        echo "== $p"; \
+        patch -p2 -l --verbose --no-backup-if-mismatch < "$p"; \
+    done

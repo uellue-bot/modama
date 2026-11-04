@@ -1,0 +1,16 @@
+Patch part 60-http-client-streaming.
+HTTP client: use Guzzle's default handler stack instead of the CurlHandler, to re-enable streaming downloads from WebDAV external storage. Upstream nextcloud/server#30282 (open). Tracker: MR !17. Large-file handling is tabled for a separate step.
+
+diff -ruN ./1/lib/private/Http/Client/ClientService.php ./0/lib/private/Http/Client/ClientService.php
+--- ./1/lib/private/Http/Client/ClientService.php   2022-03-21 13:02:41.000000000 +0000
++++ ./0/lib/private/Http/Client/ClientService.php   2022-06-02 19:31:07.114812663 +0000
+@@ -68,8 +68,7 @@
+         * @return Client
+         */
+        public function newClient(): IClient {
+-               $handler = new CurlHandler();
+-               $stack = HandlerStack::create($handler);
++               $stack = HandlerStack::create();
+                $stack->push($this->dnsPinMiddleware->addDnsPinning());
+
+                $client = new GuzzleClient(['handler' => $stack]);

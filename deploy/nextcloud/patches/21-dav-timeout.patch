@@ -1,0 +1,26 @@
+Patch part 21-dav-timeout.
+WebDAV external storage: request timeout of 3600 s for downloads and uploads of very large files. Upstream has the setting `davstorage.request_timeout` since Nextcloud 27. Tracker: MR !11. Large-file handling is tabled for a separate step.
+
+diff -ruN ./1/lib/private/Files/Storage/DAV.php ./0/lib/private/Files/Storage/DAV.php
+--- ./1/lib/private/Files/Storage/DAV.php	2021-04-08 13:31:16.000000000 +0000
++++ ./0/lib/private/Files/Storage/DAV.php	2021-05-11 12:46:44.495383954 +0000
+@@ -354,7 +356,8 @@
+                                                ->newClient()
+                                                ->get($this->createBaseUri() . $this->encodePath($path), [
+                                                        'auth' => [$this->user, $this->password],
+-                                                       'stream' => true
++                                                       'stream' => true,
++                                                       'timeout' => 3600
+                                                ]);
+                                } catch (\GuzzleHttp\Exception\ClientException $e) {
+                                        if ($e->getResponse() instanceof ResponseInterface
+@@ -512,7 +515,8 @@
+                        ->newClient()
+                        ->put($this->createBaseUri() . $this->encodePath($target), [
+                                'body' => $source,
+-                               'auth' => [$this->user, $this->password]
++                               'auth' => [$this->user, $this->password],
++                               'timeout' => 3600
+                        ]);
+
+                $this->removeCachedFile($target);
