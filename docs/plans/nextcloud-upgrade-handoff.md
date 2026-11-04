@@ -144,8 +144,9 @@ attempt: `git add` again and commit again. Do not run more than about four stack
 The submodule `deploy/wsgidav` (fork of WSGIDAV, `iffgit.fz-juelich.de/clausen/wsgidav`, branch `suid`) had a
 relative `gitdir` in its `.git` file that resolves to nothing from this worktree; it was replaced by the absolute path
 `/home/weber/src/data-management-system/.git/worktrees/data-management-system-devvm/modules/wsgidav-updated`, after
-which git works there. The sendfile fix is on the local branch `suid` of the fork as two commits for a short MR,
-d141976 (tests: setuid monkeypatch in the right module) and c1ed4bf (the fix and its test), **not pushed**; the
-super-repo points at c1ed4bf, so push the fork before the super-repo. The fork's tests: a venv with
+which git works there. The sendfile fix is on the branch `sendfile-read-check` of the fork (remote `weber`,
+`iffgit.fz-juelich.de/weber/wsgidav`) as two commits for a short MR against `clausen/wsgidav` branch `suid`:
+d141976 (tests: setuid monkeypatch in the right module) and c1ed4bf (the fix and its test). The super-repo points at
+c1ed4bf, which `.gitmodules` (clausen's URL) cannot fetch until the MR is merged. The fork's tests: a venv with
 `setuptools<81`, `six`, `WebTest`, `cheroot<8.2` (`tests/test_wsgidav_app.py` passes; the tests that start a server
 process need the old cheroot API, `test_lock_manager.py` needs `redis`).
