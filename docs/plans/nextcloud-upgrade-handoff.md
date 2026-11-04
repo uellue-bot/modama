@@ -105,8 +105,10 @@ mirror them); #213 spike (baked read-only image, read-only `config.php`); cron c
 in the test deployment and compares (README and `report-2026-11-04.md` there). The tests of P3 and P2 hold; P4's stub
 situation was stricter than reality and was aligned (`refuse_folder_like_wsgidav`: a private folder answers 207 to its
 own depth-0 PROPFIND and is listed in its parent, 403 text/plain to depth 1, 404 for everything beneath). Findings
-beyond the tests: (1) **access-control bypass**: nginx `webdav` runs as root and serves GETs via `X-Accel-Redirect`
-without WSGIDAV opening the file as the user, so a file the user may not read in a folder she may enter is served;
+beyond the tests: (1) **access-control bypass, fixed in the WSGIDAV fork** (submodule `deploy/wsgidav`, branch
+`suid`; the production image `wsgidav:latest` has to be rebuilt and deployed): nginx `webdav` runs as root and
+served GETs via `X-Accel-Redirect` without WSGIDAV opening the file as the user, so a file the user may not read in a
+folder she may enter was served; now 403 (Nextcloud 23 shows the user a 500 for it, not the content);
 (2) while the back-end is down, the patched Nextcloud answers 404 for every folder and known file of the storage (the
 502 branch of `convertException` returns and `propfind()` falls through with `$response` unset, PHP warnings in the
 log); stock answers 503; a sync client takes a 404 for "deleted on the server"; (3) a file name that is not UTF-8 makes

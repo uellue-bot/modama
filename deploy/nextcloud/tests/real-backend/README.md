@@ -29,7 +29,7 @@ nginx (`webdav`) sits in front and answers 502 when gunicorn is unreachable.
 | the same folder, PROPFIND depth 1 (listing it) | 403 `text/plain` "permission error while opening ...", Content-Length | 403, empty |
 | anything beneath it (GET, HEAD, PROPFIND) | 404 (the back-end cannot stat it) | 403 |
 | DELETE or MOVE of a file in a folder alice may not write to | 403 `text/html`, Content-Length | 403, empty |
-| a file of bob (600) in a folder alice may read: PROPFIND / GET | 207 / **200 with the content** (see below) | n/a |
+| a file of bob (600) in a folder alice may read: PROPFIND / GET | 207 / **200 with the content** before the fix of the back-end (see below), 403 `text/html` after it (`report-2026-11-04-after-sendfile-fix.md`); Nextcloud 23 then answers the user 500, not the content | n/a |
 | a file name that is not valid UTF-8: PROPFIND of its folder | 500 `text/html` (`UnicodeEncodeError` in `get_ref_url`) | 500, empty |
 | gunicorn down: anything | 502 `text/html` from nginx, Content-Length | 502, empty |
 
@@ -69,11 +69,14 @@ make no difference to Nextcloud (it reacts to the status), so P2 and P3 keep the
 
 ## Findings outside the tests
 
-* **Access control bypass in the deployment**: nginx `webdav` runs as `user root`
-  (`webdav-proxy.etc.nginx.nginx.conf`) and WSGIDAV answers GET with `X-Accel-Redirect`
-  (`sendfile` in `wsgidav.json`) without opening the file as the user
-  (`request_server.py`, `_send_resource`): a file the user may not read in a folder she may
-  enter is served with its content. The protection is only the folder's permissions.
+* **Access control bypass in the deployment, fixed in the WSGIDAV fork**: nginx `webdav`
+  runs as `user root` (`webdav-proxy.etc.nginx.nginx.conf`) and WSGIDAV answered GET with
+  `X-Accel-Redirect` (`sendfile` in `wsgidav.json`) without opening the file as the user
+  (`request_server.py`, `_send_resource`): a file the user may not read in a folder she
+  may enter was served with its content; the only protection was the folder's
+  permissions. The fork (`deploy/wsgidav`, branch `suid`) now opens the file as the
+  requesting user before delegating and answers 403 if that fails, with a test
+  (`tests/test_wsgidav_app.py`). The image has to be rebuilt and deployed.
 * A file name that is not valid UTF-8 makes WSGIDAV answer 500 for the whole folder
   (#154, "unusual files").
 * WSGIDAV insists that a MOVE's `Destination` has the request's host; through nginx that
