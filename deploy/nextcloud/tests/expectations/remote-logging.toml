@@ -1,0 +1,21 @@
+part = "remote-logging"
+
+# Stock remote.php does not log a RemoteException (404 "Path not found", 503 "Service
+# unavailable"); the part logs it in both branches. The control test (an ordinary
+# exception is logged) has no part marker and passes everywhere.
+
+[[expect]]
+version = "23.0.3"
+variant = "stock"
+outcome = "fail"
+issue = "RemoteException not logged: 404/503 answers of remote.php leave no entry in nextcloud.log"
+
+[[expect]]
+version = "23.0.3"
+variant = "parts"
+outcome = "pass"
+
+[[expect]]
+version = "23.0.3"
+variant = "patched"
+outcome = "pass"
