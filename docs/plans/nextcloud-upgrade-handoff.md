@@ -140,3 +140,11 @@ docker ps -aq --filter name=nctest- | xargs -r docker rm -f; docker volume ls -q
 
 `GITLAB_TOKEN` has to be set in the new session for the tracker API. Pre-commit reformats files on the first commit
 attempt: `git add` again and commit again. Do not run more than about four stacks at once on 8 CPUs.
+
+The submodule `deploy/wsgidav` (fork of WSGIDAV, `iffgit.fz-juelich.de/clausen/wsgidav`, branch `suid`) had a
+relative `gitdir` in its `.git` file that resolves to nothing from this worktree; it was replaced by the absolute path
+`/home/weber/src/data-management-system/.git/worktrees/data-management-system-devvm/modules/wsgidav-updated`, after
+which git works there. The sendfile fix is commit c1fad83 on the local branch `suid` of the fork, **not pushed**; the
+super-repo commit 31aedef points at it, so push the fork before the super-repo. The fork's tests: a venv with
+`setuptools<81`, `six`, `WebTest`, `cheroot<8.2` (`tests/test_wsgidav_app.py` passes; the tests that start a server
+process need the old cheroot API, `test_lock_manager.py` needs `redis`).
