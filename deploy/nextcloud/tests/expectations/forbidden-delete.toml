@@ -1,0 +1,20 @@
+part = "forbidden-delete"
+
+# Expectations are per part, not per test: every test marked with this part is expected
+# to fail on stock. The controls in test_p3_forbidden_delete.py carry no marker.
+
+[[expect]]
+version = "23.0.3"
+variant = "stock"
+outcome = "fail"
+issue = "#28/#119: a refused delete (403) leaves a stale trash entry that masks the file; a refused cross-storage move leaves the copy behind"
+
+[[expect]]
+version = "23.0.3"
+variant = "patched"
+outcome = "pass"
+
+[[expect]]
+version = "23.0.3"
+variant = "parts"
+outcome = "pass"
