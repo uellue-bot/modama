@@ -71,8 +71,13 @@ session: `scratchpad/propagation_probe.py`, `propagation_probe2.py` in the backu
   `password::loginname` mechanism, back-end 500/502 taking the storage offline (code identical 23 to 35), a refused delete
   leaving a trash row / a refused move leaving a copy, `remote.php` logging. Upstream changed: the cold-cache refused-folder
   case works on 28 to 35 without the Sabre part.
-* P4: on 23.0.3 a back-end that refuses a private folder itself makes the whole storage unusable for the user (no
-  listing, no file), with or without the patch. Which refusal WSGIDAV really sends is unknown: **needs the real back-end**.
+* P4: with the refusal shape of the real back-end (a private folder can be stat-ed, listing it is 403, beneath it 404)
+  the case of the issue, a private folder met at a cold cache, fails the listing on stock 23 with 500 and **is fixed by
+  the part**; two levels down stock 23 copes. The earlier "unusable with or without the patch" came from the stub
+  refusing the folder's own depth-0 PROPFIND, which WSGIDAV never does. 33+ do not list a child folder while listing
+  its parent, so the case does not arise there (inconclusive). A folder that becomes private after the user has seen
+  it is served from the cache with its old names until it changes ("ghost entries", every version); once it changed,
+  opening it answers 403 on 23 (with the part) to 31 and **500 on 33 and 35**.
 * P1: last login wins (the stored login name is per user, not per session); the hook stores a row for every login; stock
   `occ user:delete` leaves rows in `oc_storages_credentials` (with the password for `password::logincredentials`);
   e-mail login reaches the back-end as the uid for local users (LDAP users untested).
@@ -94,10 +99,24 @@ test suite on the patched tree ("all normal tests must pass except where we chan
 mirror them); #213 spike (baked read-only image, read-only `config.php`); cron container (#131); the shellcheck warning in
 `deploy/runtest.sh` (belongs to the MR on `test-deploy`); pre-install snapshot to cut the 40 s stack start.
 
+## Confirmed on the real back-end (2026-11-04)
+
+`deploy/nextcloud/tests/real-backend/probe.py` builds the situations of P2 to P4 on the real file system behind WSGIDAV
+in the test deployment and compares (README and `report-2026-11-04.md` there). The tests of P3 and P2 hold; P4's stub
+situation was stricter than reality and was aligned (`refuse_folder_like_wsgidav`: a private folder answers 207 to its
+own depth-0 PROPFIND and is listed in its parent, 403 text/plain to depth 1, 404 for everything beneath). Findings
+beyond the tests: (1) **access-control bypass**: nginx `webdav` runs as root and serves GETs via `X-Accel-Redirect`
+without WSGIDAV opening the file as the user, so a file the user may not read in a folder she may enter is served;
+(2) while the back-end is down, the patched Nextcloud answers 404 for every folder and known file of the storage (the
+502 branch of `convertException` returns and `propfind()` falls through with `$response` unset, PHP warnings in the
+log); stock answers 503; a sync client takes a 404 for "deleted on the server"; (3) a file name that is not UTF-8 makes
+WSGIDAV answer 500 for its folder (#154).
+
 ## Open questions for the principal
 
-Do users log in with their e-mail address in production? Which refusal shape does the production back-end produce for a
-private folder? Are ghost entries for private folders acceptable? Is the log noise from `remote.php` acceptable?
+Do users log in with their e-mail address in production? Are ghost entries for private folders acceptable? Is the log
+noise from `remote.php` acceptable? What should a client get while the back-end is down: 503 for the storage subtree
+(not 404, not 503 for the home)? Is the root nginx / sendfile bypass known, and is it to be fixed before the upgrade?
 Production PostgreSQL version; is a consistent database dump taken before the nightly file backup?
 
 ## How to resume

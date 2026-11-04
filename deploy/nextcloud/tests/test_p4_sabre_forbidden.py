@@ -16,9 +16,12 @@ did not happen the test skips (inconclusive) instead of passing or failing, beca
 cannot tell anything about the patch part. Newer Nextcloud versions stopped asking.
 
 Sabre's property collection (the patched hunk) sees the exception when Nextcloud computes the
-quota properties of a child folder: its size is still unknown, so Nextcloud scans it, and a
-refused entry in it raises ForbiddenException. A refused folder met at a cold cache fails
-earlier, in the scan of the parent (outside the hunk): see expectations/sabre-forbidden.toml.
+quota properties of a child folder: its size is still unknown, so Nextcloud scans it, and the
+back-end's refusal raises ForbiddenException. The refused folders have the shape of the real
+back-end (`refuse_folder_like_wsgidav`, see real-backend/README.md): with it the case of the
+issue, a private folder met at a cold cache, fails the listing of its parent on stock 23 and
+the part fixes it, as does a folder that becomes private after the user has seen it. A
+refused folder two levels down is handled by stock 23 already.
 """
 
 import re
@@ -117,6 +120,25 @@ def check_storage_usable(nc, stub, *, listings, readable, forbidden):
     assert not leaked, f"refused content was fetched from the back-end: {leaked}"
 
 
+def refuse_folder_like_wsgidav(stub, folder):
+    """The shape of a folder the user may not enter, as the real back-end (WSGIDAV, which
+    impersonates the user) answers it (real-backend/probe.py, 2026-11-04): the folder itself
+    can be stat-ed (PROPFIND depth 0 answers 207) and is listed in its parent; listing it
+    (depth 1) is refused with 403 text/plain; everything beneath it is 404, whatever the
+    method, because the back-end cannot stat it."""
+    # first match wins; "{folder}/?*" matches the children but not the folder itself
+    # (a pattern "{folder}/*" would: the stub also matches the path with a trailing slash)
+    stub.rule(
+        method="PROPFIND",
+        path=folder,
+        depth="1",
+        status=403,
+        body=f"permission error while opening /var/wsgidav-root{folder}",
+        headers={"Content-Type": "text/plain"},
+    )
+    stub.rule(method="*", path=f"{folder}/?*", status=404)
+
+
 def require_situation(stub, mark, path, status=403):
     """Skip (inconclusive) unless the back-end really answered `status` for `path`."""
     if not any(
@@ -140,6 +162,10 @@ def storage(nc, stub):
 
 @pytest.mark.part("sabre-forbidden")
 def test_a_refused_file_met_while_scanning_a_child_folder(storage, stub):
+    """A file whose properties the back-end refuses with 403. The real back-end (WSGIDAV)
+    does not produce this shape: a file in a folder the user may not enter is 404, and a
+    file the user may not read in a folder she may enter has readable properties. Kept as
+    the stricter situation that reproduces the issue of commit 75acc3f7 on 23."""
     nc = storage
     stub.seed(TREE)
     stub.rule(method="PROPFIND", path="/private/secret.txt", status=403)
@@ -158,8 +184,7 @@ def test_a_refused_file_met_while_scanning_a_child_folder(storage, stub):
 def test_a_refused_folder_two_levels_down(storage, stub):
     nc = storage
     stub.seed({p: CONTENT[p] for p in ("/x/ok.txt", "/x/y/z/deep.txt", "/top.txt")})
-    stub.rule(method="PROPFIND", path="/x/y/z", status=403)
-    stub.rule(method="PROPFIND", path="/x/y/z/*", status=403)
+    refuse_folder_like_wsgidav(stub, "/x/y/z")
     smark = stub.mark()
     # listing /x/ computes the properties of y, which is where the 403 of z shows up
     check_storage_usable(
@@ -180,8 +205,7 @@ def test_a_refused_folder_itself_at_a_cold_cache(storage, stub):
     the files next to the private folder. See expectations/sabre-forbidden.toml."""
     nc = storage
     stub.seed(TREE)
-    stub.rule(method="PROPFIND", path="/private", status=403)
-    stub.rule(method="*", path="/private/*", status=403)
+    refuse_folder_like_wsgidav(stub, "/private")
     smark = stub.mark()
     check_storage_usable(
         nc,
@@ -193,8 +217,14 @@ def test_a_refused_folder_itself_at_a_cold_cache(storage, stub):
     require_situation(stub, smark, "/private")
 
 
+@pytest.mark.part("sabre-forbidden")
 def test_a_folder_that_becomes_refused_after_a_complete_scan(storage, stub):
-    """Control: Nextcloud's own handling copes with it, on every version and variant."""
+    """A folder the user has seen becomes private (its permissions changed in the back-end)
+    and its owner adds a file to it, so that Nextcloud's change check sees a changed folder
+    and rescans it. The user opens it and is refused (403 with the part; 500 on stock 35),
+    never gets the content, and the rest of the storage stays usable. Without the change
+    of the folder Nextcloud serves the cached names (observed on 23 to 35: "ghost entries")
+    and never meets the refusal."""
     nc = storage
     stub.seed(TREE)
     for path in ("/", "/public/", "/private/"):  # as the user would have used it
@@ -206,9 +236,15 @@ def test_a_folder_that_becomes_refused_after_a_complete_scan(storage, stub):
         f"(select numeric_id from oc_storages where id like 'webdav::{nc.backend_user}@%')"
     ):
         pytest.skip("the cache of this test's storage is not completely scanned")
-    stub.rule(method="PROPFIND", path="/private", status=403)
-    stub.rule(method="*", path="/private/*", status=403)
+    refuse_folder_like_wsgidav(stub, "/private")
+    stub.fs(
+        {"op": "write", "path": "/private/new.txt", "content": "n"}
+    )  # bob adds a file
     smark = stub.mark()
+    opened = propfind(nc, "/private/")  # the user opens the folder that became private
+    print(
+        f"opening the folder that became private: {opened.status}, entries {entries(opened) if opened.status == 207 else '-'}"
+    )
     check_storage_usable(
         nc,
         stub,

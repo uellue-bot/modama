@@ -2,11 +2,17 @@
 # needs (the storage stays listable and readable, refused content is not exposed); a test
 # whose situation did not come about (the back-end was not asked) skips: inconclusive.
 #
-# Stock versions run so far (2026-11-04): 23.0.3, 28.0.14, 31.0.14, 33.0.10, 35.0.2.
+# The refused folders have the shape of the real back-end (real-backend/README.md): the
+# folder itself can be stat-ed and is listed in its parent, listing it answers 403, what is
+# beneath it 404. Stock versions run so far (2026-11-04): 23.0.3, 28.0.14, 31.0.14, 33.0.10,
+# 35.0.2.
 part = "sabre-forbidden"
 
-# A refused entry met while Nextcloud scans a child folder, and a refused folder two
-# levels down: stock 23 fails with a 500 on the listing, the part fixes it.
+# 23.0.3: a refused folder met at a cold cache (the case of commit 75acc3f7, "unable to list
+# a folder that contains a private subfolder"), a folder that becomes refused after the user
+# has seen it, and a refused file met while scanning a child folder fail the listing of the
+# parent with 500 on stock; the part fixes all three. A refused folder two levels down is
+# handled by stock 23 already.
 [[expect]]
 version = "23.0.3"
 variant = "stock"
@@ -23,33 +29,15 @@ version = "23.0.3"
 variant = "patched"
 outcome = "pass"
 
-# The refused folder itself at a cold cache: on 23 the scan of the parent fails before the
-# hunk of the part is reached, so the user gets no listing and no file at all, with or
-# without the part. Not fixed by the patch.
 [[expect]]
 version = "23.0.3"
 variant = "stock"
-test = "test_a_refused_folder_itself_at_a_cold_cache"
-outcome = "fail"
-issue = "a refused folder at a cold cache: the user gets neither a listing nor any file of the storage"
-
-[[expect]]
-version = "23.0.3"
-variant = "parts"
-test = "test_a_refused_folder_itself_at_a_cold_cache"
-outcome = "fail"
-issue = "not fixed by the patch part: the exception is raised in getNodeForPath, outside the hunk"
-
-[[expect]]
-version = "23.0.3"
-variant = "patched"
-test = "test_a_refused_folder_itself_at_a_cold_cache"
-outcome = "fail"
-issue = "not fixed by the patch part: the exception is raised in getNodeForPath, outside the hunk"
+test = "test_a_refused_folder_two_levels_down"
+outcome = "pass"
 
 # 28 and 31: the listing works, but a refused file met while scanning a child folder is
 # fetched from the back-end ("refused content was fetched from the back-end"). The refused
-# folder itself (cold cache, two levels down) is handled.
+# folder itself (cold cache, two levels down, became refused) is handled.
 [[expect]]
 version = "28.0.14"
 variant = "stock"
@@ -59,7 +47,7 @@ issue = "a refused file met while scanning a child folder is fetched from the ba
 [[expect]]
 version = "28.0.14"
 variant = "stock"
-test = "test_a_refused_folder_*"
+test = "test_a_*folder_*"
 outcome = "pass"
 
 [[expect]]
@@ -71,12 +59,12 @@ issue = "a refused file met while scanning a child folder is fetched from the ba
 [[expect]]
 version = "31.0.14"
 variant = "stock"
-test = "test_a_refused_folder_*"
+test = "test_a_*folder_*"
 outcome = "pass"
 
 # 33 and 35: the child-folder case is handled. The two refused-folder cases are
-# inconclusive (skip, n/a): Nextcloud never asks the back-end for the refused folder, so
-# the tests cannot bring about their situation; no row changes that.
+# inconclusive (skip, n/a): Nextcloud does not list a child folder while listing its
+# parent, so the refusal is never met; no row changes that.
 [[expect]]
 version = "33.0.10"
 variant = "stock"

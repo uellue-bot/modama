@@ -307,6 +307,28 @@ def test_fs_ops_create_folders_on_the_way_and_are_not_client_requests(server):
     assert request(server, "GET", "/x/y/z.txt")[1] == b"deep"
 
 
+def test_a_rule_on_a_folders_children_can_spare_the_folder_itself(server):
+    """ "/d/*" matches the folder /d too (the path is also matched with a trailing slash);
+    "/d/?*" matches only what is beneath it. Used to model a folder that can be stat-ed
+    but not listed (test_p4_sabre_forbidden.refuse_folder_like_wsgidav)."""
+    control(server, "PUT", "/tree", {"files": {"/d/a.txt": "x"}})
+    control(server, "POST", "/rules", {"method": "*", "path": "/d/*", "status": 404})
+    assert request(server, "PROPFIND", "/d/", headers={"Depth": "0"})[0] == 404
+    control(server, "DELETE", "/rules")
+    control(
+        server,
+        "POST",
+        "/rules",
+        {"method": "PROPFIND", "path": "/d", "depth": "1", "status": 403},
+    )
+    control(server, "POST", "/rules", {"method": "*", "path": "/d/?*", "status": 404})
+    assert request(server, "PROPFIND", "/d/", headers={"Depth": "0"})[0] == 207
+    assert request(server, "PROPFIND", "/d/", headers={"Depth": "1"})[0] == 403
+    assert request(server, "PROPFIND", "/d/a.txt", headers={"Depth": "0"})[0] == 404
+    assert request(server, "GET", "/d/a.txt")[0] == 404
+    assert request(server, "PROPFIND", "/", headers={"Depth": "1"})[0] == 207
+
+
 def test_webdav_operations_of_the_clients_change_the_folder_too(server):
     """What a WebDAV client (Nextcloud) does changes the folder like any other program."""
     control(server, "PUT", "/tree", {"files": {"/d/": None}})
