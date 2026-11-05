@@ -103,6 +103,8 @@ if __name__ == "__main__":
     occ("theming:config", "logoheader", "/Icon-Nextcloud.svg")
     occ("theming:config", "favicon", "/favicon.jpg")
 
+    # OPcache keeps config.php for 60 s: reload Apache so that the changes are live at
+    # once. apachectl exists in every official image; `service apache2` does not in 35's.
     subprocess.run(
-        ("service", "apache2", "reload"), capture_output=True, check=True, text=True
+        ("apachectl", "-k", "graceful"), capture_output=True, check=True, text=True
     )

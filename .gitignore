@@ -18,6 +18,9 @@ cargo-git
 /deploy/testconf/secrets/CA/
 /deploy/.env
 
+# The jump to Nextcloud 35: snapshots, dumps, logs, state (deploy/nextcloud/jump/)
+/deploy/jump-snapshots/
+
 # Nextcloud patch tests
 /deploy/nextcloud/tests/.venv/
 /deploy/nextcloud/tests/.pytest_cache/

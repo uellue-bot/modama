@@ -5,7 +5,9 @@ services:
       - POSTGRES_PASSWORD=password
       - PGDATA=/var/lib/postgresql/data/pgdata
     restart: always
-    image: postgres:12
+    # The jump to Nextcloud 35 sets POSTGRES_IMAGE (and POSTGRES_DATA in the override
+    # files) in .env: docs/plans/nextcloud-jump.md
+    image: ${POSTGRES_IMAGE:-postgres:12}
   
   redis:
     image: "redis:bookworm"
@@ -27,7 +29,10 @@ services:
 
   nextcloud:
     hostname: nextcloud
-    build: ./nextcloud
+    build:
+      context: ./nextcloud
+      # Dockerfile.35 for the jump to Nextcloud 35 (docs/plans/nextcloud-jump.md)
+      dockerfile: ${NEXTCLOUD_DOCKERFILE:-Dockerfile}
     image: iffregistry.fz-juelich.de/weber/data-management-system/nextcloud:latest
 
     environment:

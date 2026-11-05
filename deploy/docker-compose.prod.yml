@@ -3,7 +3,7 @@ services:
   db:
     volumes:
       - type: bind
-        source: "/var/local/data-mgmt/postgres"
+        source: "${POSTGRES_DATA:-/var/local/data-mgmt/postgres}"
         target: "/var/lib/postgresql/data"
   nextcloud:
     volumes:

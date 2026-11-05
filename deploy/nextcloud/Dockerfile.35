@@ -1,0 +1,44 @@
+# The Nextcloud image for 35.x: the official image plus what our deployment needs and our
+# patch set for 35 (patches-35/, see docs/guide/src/upgrade.md). Built by docker compose
+# when NEXTCLOUD_DOCKERFILE=Dockerfile.35 is set (the jump sets it, docs/plans/nextcloud-jump.md).
+#
+# Compared with Dockerfile (23.0.3): no archive.debian.org sources (the base is current) and
+# no PHP rebuild (the base ships a supported PHP with the CVE-2026-109618/-109619 fixes).
+ARG NEXTCLOUD_VERSION=35.0.2
+FROM nextcloud:${NEXTCLOUD_VERSION}-apache
+LABEL Dieter Weber <d.weber@fz-juelich.de>
+
+ARG aptopts="-y --no-install-recommends"
+
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=target=/var/lib/apt/lists,type=cache,sharing=locked \
+    apt-get -y update && apt-get -y upgrade
+
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=target=/var/lib/apt/lists,type=cache,sharing=locked \
+    apt-get ${aptopts} install iputils-ping procps cron sudo python3 patch
+
+# Advisory GHSA-6wmf-4rv5-p3rp recommends keeping session upload progress off.
+RUN echo 'session.upload_progress.enabled=0' > "$PHP_INI_DIR/conf.d/zz-upload-progress.ini"
+
+RUN mkdir -p /usr/local/share/ca-certificates/fzj/
+
+COPY ./HARICA_TLS_ECC_Root_CA_2021.crt ./HARICA_TLS_RSA_Root_CA_2021.crt /usr/local/share/ca-certificates/fzj/
+
+RUN update-ca-certificates
+
+COPY ./nextcloud-config.json /nextcloud-config.json
+COPY ./externalstorage.json /externalstorage.json
+COPY ./applyconfig.py /applyconfig.py
+
+# Our changes to Nextcloud, one file per purpose, applied in file name order. Each
+# file starts with a description and the tracker items it belongs to.
+# --no-backup-if-mismatch: patch would otherwise leave *.orig copies of the original
+# source in the code tree when a hunk applies at an offset.
+COPY ./patches-35/ /usr/src/nextcloud-patches/
+RUN set -eu; \
+    cd /usr/src/nextcloud/; \
+    for p in /usr/src/nextcloud-patches/*.patch; do \
+        echo "== $p"; \
+        patch -p2 -l --verbose --no-backup-if-mismatch < "$p"; \
+    done

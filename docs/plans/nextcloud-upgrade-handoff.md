@@ -133,6 +133,45 @@ as expected, no harness error: 35.0.2 patched 77 passed + 7 known defects (refus
 revision 10 twice), stock 50 + 34 reproductions; 23.0.3 patched 81 + 5, stock 47 + 39. The `parts`/`patched`
 expectation rows are `version = "*"` where 23 and 35 agree.
 
+## The jump (2026-11-05)
+
+Design: `docs/plans/nextcloud-jump.md`; code: `deploy/nextcloud/jump/` (`jump.py`, `seed.py`, README);
+`deploy/nextcloud/Dockerfile.35` is the production-style image for 35 (no archive repos, no PHP rebuild, `patches-35/`);
+the compose files take `POSTGRES_IMAGE`, `POSTGRES_DATA` and `NEXTCLOUD_DOCKERFILE` from `deploy/.env`. The upgrading
+is done by the official images' entrypoint with `NEXTCLOUD_UPDATE=1` (one short-lived container per hop, verified in a
+spike on a patch-test stack: 23.0.3 patched through every hop to our 35 image, 9 to 18 s per hop, a skipped major
+refused by the entrypoint without touching the volume). What the spike taught, now in `jump.py`'s database step:
+
+* `pg_dumpall` from 12 carries the roles' md5 password hashes; `postgres:16` authenticates with scram-sha-256 and
+  cannot use them: set the passwords again after the restore (Nextcloud's role from `config.php`, `postgres` from
+  the compose environment).
+* Since PostgreSQL 15 the schema `public` is not world-creatable; Nextcloud's role (`oc_root` in the test
+  deployment) needs `GRANT ALL ON SCHEMA public` (and the database ownership) or the 33 migration fails with
+  "permission denied for schema public" (`oc_preview_locations`).
+* A hop that fails after the rsync leaves the volume at the new version with the database behind; the entrypoint
+  does not run `occ upgrade` again for equal versions, so a resumed hop runs it itself; `occ upgrade` keeps
+  maintenance mode as it found it, so the script turns it off.
+
+First rehearsal on the test deployment (2026-11-05, seeded with `seed.py`: files in the home and in the external
+storage, a user share, a group share, two link shares): `jump.py all` ran preflight, the database switch (85/7 rows
+kept), the twelve hops (24 to 41 s each, snapshot and checks included: 13 minutes in all), the final hop onto
+`nextcloud:35` (built from `Dockerfile.35`) and `applyconfig.py`, which re-imported the external storage with
+`password::loginname` and failed only on its last line: `service apache2 reload` fails in the 35 image (its
+`apache-limits.conf` reads `LimitRequestBody` from an environment variable only Apache's own process has); it now
+runs `apachectl -k graceful`, which both images have. Then: `runtest.sh` 44/44, the seven share rows identical,
+bob and carol get the shared folders and contents, the link shares serve their content (on 35 at
+`public.php/dav/files/<token>/`, on 23 at `public.php/webdav/`), and the real-back-end probe on the upgraded
+deployment shows the ported parts at work: a refused delete answers 403 and leaves the file (no trash entry), the
+move into the home leaves no copy, a back-end 502 leaves the storage available with instant recovery and warnings
+in the log and no PHP warnings (35's `propfind()` initialises `$response`). Differences from 23 patched worth
+knowing: listing a private folder, a folder with a bad name, or reading a file the user may not read answers
+**500** on 35 (403 on 23 patched; nothing is exposed; the `sabre-forbidden` part is not in the 35 set and 35's
+DAV layer renders a `ForbiddenException` on a listing as 500). Restore and resume tested: `restore before-12-34.0.5`
+put 33 back (html and database, state trimmed), `all` then skipped the done hops, redid 34 and the final step, checks
+green, `seed.py verify` 8/8. Caveat: right after `applyconfig.py` re-imports the external storage (new mount id), its
+cache is empty and depth-infinity listings of it are partial until a scan; `seed.py verify` should run
+`occ files:scan` on the storage first (not yet done), the second verify passed without.
+
 ## Confirmed on the real back-end (2026-11-04)
 
 `deploy/nextcloud/tests/real-backend/probe.py` builds the situations of P2 to P4 on the real file system behind WSGIDAV

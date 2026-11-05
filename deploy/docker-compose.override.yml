@@ -55,7 +55,7 @@ services:
   db:
     depends_on: *after-init
     volumes:
-      - "./testfolder/postgres:/var/lib/postgresql/data"
+      - "${POSTGRES_DATA:-./testfolder/postgres}:/var/lib/postgresql/data"
   nextcloud:
     depends_on: *after-init
     volumes:

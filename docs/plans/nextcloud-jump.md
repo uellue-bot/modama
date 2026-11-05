@@ -92,7 +92,14 @@ time, and the production secrets moved out of the html volume. The idea of bakin
 entrypoint (run it at build time) does not work for the upgrade itself, which needs the database; it does work for
 the tree: the image's `/usr/src/nextcloud` is already what the entrypoint would rsync.
 
-## Open before the first rehearsal
+## Status
+
+2026-11-05: implemented (`deploy/nextcloud/jump/`, README there) and rehearsed once on the test deployment with
+seeded data: about 13 minutes from 23.0.3 to our 35 image, all checks passing; the figures and the differences
+from 23 are in the handoff note (`docs/plans/nextcloud-upgrade-handoff.md`, "The jump"). Not yet rehearsed: a
+desktop client that synced before the jump; a production-like volume of data; the rollback to PostgreSQL 12.
+
+## Open before the production run
 
 * Target: 35.0.2 (what the tests ran on) or 35.0.3 (due 2026-11-12)? The hop list makes it a parameter.
 * Production PostgreSQL version and the downtime window (2.2).
