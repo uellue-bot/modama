@@ -64,7 +64,8 @@ outcome = "pass"
 
 # 33 and 35: the child-folder case is handled. The two refused-folder cases are
 # inconclusive (skip, n/a): Nextcloud does not list a child folder while listing its
-# parent, so the refusal is never met; no row changes that.
+# parent, so the refusal is never met; no row changes that. The part is not in the
+# patch set for 35 (patches-35/): "patched" there is stock in this respect.
 [[expect]]
 version = "33.0.10"
 variant = "stock"
@@ -73,4 +74,9 @@ outcome = "pass"
 [[expect]]
 version = "35.0.2"
 variant = "stock"
+outcome = "pass"
+
+[[expect]]
+version = "35.0.2"
+variant = "patched"
 outcome = "pass"

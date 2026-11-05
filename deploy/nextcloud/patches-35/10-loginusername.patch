@@ -1,0 +1,201 @@
+Patch part 10-loginusername.
+Authentication mechanism `password::loginname` ("Log-in username, common password"). The external storage logs in with the user's login name and a common password, so that no user password is stored in the database. Port to 35: modelled on the stock LoginCredentials; the login name comes from the session (set before the login events) and is saved through the credentials manager under the same identifier as before; a listener saves it at every login on PostLoginEvent, before MountCacheService registers the storages for the user on that event. The app's composer classmap is authoritative, so the new classes are listed in it. Tracker: #14.
+
+--- ./1/apps/files_external/lib/AppInfo/Application.php	2026-11-05 08:36:19.845620101 +0000
++++ ./0/apps/files_external/lib/AppInfo/Application.php	2026-11-05 08:59:27.961747084 +0000
+@@ -23,6 +23,7 @@
+ use OCA\Files_External\Lib\Auth\OpenStack\Rackspace;
+ use OCA\Files_External\Lib\Auth\Password\GlobalAuth;
+ use OCA\Files_External\Lib\Auth\Password\LoginCredentials;
++use OCA\Files_External\Lib\Auth\Password\LoginUsername;
+ use OCA\Files_External\Lib\Auth\Password\Password;
+ use OCA\Files_External\Lib\Auth\Password\SessionCredentials;
+ use OCA\Files_External\Lib\Auth\Password\UserGlobalAuth;
+@@ -45,6 +46,7 @@
+ use OCA\Files_External\Lib\Config\IBackendProvider;
+ use OCA\Files_External\Listener\GroupDeletedListener;
+ use OCA\Files_External\Listener\LoadAdditionalListener;
++use OCA\Files_External\Listener\StoreLoginNameListener;
+ use OCA\Files_External\Listener\StorePasswordListener;
+ use OCA\Files_External\Listener\UserDeletedListener;
+ use OCA\Files_External\Service\BackendService;
+@@ -96,6 +98,8 @@
+ 
+ 		$context->registerEventListener(UserLoggedInEvent::class, StorePasswordListener::class);
+ 		$context->registerEventListener(PasswordUpdatedEvent::class, StorePasswordListener::class);
++		// before MountCacheService registers the storages for the user on the same event
++		$context->registerEventListener(PostLoginEvent::class, StoreLoginNameListener::class, 100);
+ 
+ 		$context->registerConfigLexicon(ConfigLexicon::class);
+ 	}
+@@ -155,6 +159,7 @@
+ 			$container->get(Password::class),
+ 			$container->get(SessionCredentials::class),
+ 			$container->get(LoginCredentials::class),
++			$container->get(LoginUsername::class),
+ 			$container->get(UserProvided::class),
+ 			$container->get(GlobalAuth::class),
+ 			$container->get(UserGlobalAuth::class),
+--- ./1/apps/files_external/lib/Lib/Auth/Password/LoginUsername.php	1970-01-01 00:00:00.000000000 +0000
++++ ./0/apps/files_external/lib/Lib/Auth/Password/LoginUsername.php	2026-11-05 08:59:18.241495495 +0000
+@@ -0,0 +1,75 @@
++<?php
++
++/**
++ * SPDX-FileCopyrightText: 2020-2026 Forschungszentrum Jülich GmbH, Ernst Ruska-Centre
++ * SPDX-FileCopyrightText: 2018-2024 Nextcloud GmbH and Nextcloud contributors
++ * SPDX-FileCopyrightText: 2015 ownCloud, Inc.
++ * SPDX-License-Identifier: AGPL-3.0-only
++ */
++
++namespace OCA\Files_External\Lib\Auth\Password;
++
++use OCA\Files_External\Lib\Auth\AuthMechanism;
++use OCA\Files_External\Lib\DefinitionParameter;
++use OCA\Files_External\Lib\InsufficientDataForMeaningfulAnswerException;
++use OCA\Files_External\Lib\StorageConfig;
++use OCP\IL10N;
++use OCP\ISession;
++use OCP\IUser;
++use OCP\IUserSession;
++use OCP\Security\ICredentialsManager;
++
++/**
++ * Login name from the login, saved in the database; the password is the storage's own.
++ * No user password is stored or sent (tracker #14). Modelled on LoginCredentials;
++ * StoreLoginNameListener saves the login name at every login.
++ */
++class LoginUsername extends AuthMechanism {
++	public const CREDENTIALS_IDENTIFIER = 'password::loginname/username';
++
++	public function __construct(
++		IL10N $l,
++		protected ICredentialsManager $credentialsManager,
++		private ISession $session,
++		private IUserSession $userSession,
++	) {
++		$this
++			->setIdentifier('password::loginname')
++			->setScheme(self::SCHEME_PASSWORD)
++			->setText($l->t('Log-in username, common password'))
++			->addParameters([
++				(new DefinitionParameter('password', $l->t('Password')))
++					->setType(DefinitionParameter::VALUE_PASSWORD),
++			]);
++	}
++
++	private function getLoginName(IUser $user): string {
++		$credentials = $this->credentialsManager->retrieve($user->getUID(), self::CREDENTIALS_IDENTIFIER);
++
++		if (is_null($credentials)) {
++			// nothing saved in db: take the name from the session of this user, if it is
++			// the one logged in (set before the login events fire), and save it
++			$sessionUser = $this->userSession->getUser();
++			$loginName = $this->session->get('loginname');
++			if ($sessionUser === null || $sessionUser->getUID() !== $user->getUID() || !is_string($loginName)) {
++				throw new InsufficientDataForMeaningfulAnswerException('No login name saved');
++			}
++			$credentials = ['user' => $loginName];
++			$this->credentialsManager->store($user->getUID(), self::CREDENTIALS_IDENTIFIER, $credentials);
++		}
++
++		return $credentials['user'];
++	}
++
++	/**
++	 * @return void
++	 */
++	#[\Override]
++	public function manipulateStorageConfig(StorageConfig &$storage, ?IUser $user = null) {
++		if (!isset($user)) {
++			throw new InsufficientDataForMeaningfulAnswerException('No login name saved');
++		}
++		$storage->setBackendOption('user', $this->getLoginName($user));
++		// the password is the storage's own, from its configuration
++	}
++}
+--- ./1/apps/files_external/lib/Listener/StoreLoginNameListener.php	1970-01-01 00:00:00.000000000 +0000
++++ ./0/apps/files_external/lib/Listener/StoreLoginNameListener.php	2026-11-05 08:59:25.141674092 +0000
+@@ -0,0 +1,46 @@
++<?php
++
++declare(strict_types=1);
++
++/**
++ * SPDX-FileCopyrightText: 2020-2026 Forschungszentrum Jülich GmbH, Ernst Ruska-Centre
++ * SPDX-FileCopyrightText: 2020 Nextcloud GmbH and Nextcloud contributors
++ * SPDX-License-Identifier: AGPL-3.0-or-later
++ */
++
++namespace OCA\Files_External\Listener;
++
++use OCA\Files_External\Lib\Auth\Password\LoginUsername;
++use OCP\EventDispatcher\Event;
++use OCP\EventDispatcher\IEventListener;
++use OCP\Security\ICredentialsManager;
++use OCP\User\Events\PostLoginEvent;
++
++/**
++ * Saves the login name at every login, for LoginUsername: the last login wins, and the
++ * name is there for requests without a login name in the session (a remembered session,
++ * background jobs). Registered on PostLoginEvent with a high priority: the storages are
++ * registered for the user on the same event (MountCacheService), and the name has to be
++ * there by then.
++ *
++ * @template-implements IEventListener<PostLoginEvent>
++ */
++class StoreLoginNameListener implements IEventListener {
++	public function __construct(
++		private ICredentialsManager $credentialsManager,
++	) {
++	}
++
++	#[\Override]
++	public function handle(Event $event): void {
++		if (!$event instanceof PostLoginEvent) {
++			return;
++		}
++
++		$this->credentialsManager->store(
++			$event->getUser()->getUID(),
++			LoginUsername::CREDENTIALS_IDENTIFIER,
++			['user' => $event->getLoginName()],
++		);
++	}
++}
+--- ./1/apps/files_external/composer/composer/autoload_classmap.php	2026-11-05 08:49:39.762503568 +0000
++++ ./0/apps/files_external/composer/composer/autoload_classmap.php	2026-11-05 08:50:08.879259445 +0000
+@@ -52,6 +52,7 @@
+     'OCA\\Files_External\\Lib\\Auth\\OpenStack\\Rackspace' => $baseDir . '/../lib/Lib/Auth/OpenStack/Rackspace.php',
+     'OCA\\Files_External\\Lib\\Auth\\Password\\GlobalAuth' => $baseDir . '/../lib/Lib/Auth/Password/GlobalAuth.php',
+     'OCA\\Files_External\\Lib\\Auth\\Password\\LoginCredentials' => $baseDir . '/../lib/Lib/Auth/Password/LoginCredentials.php',
++    'OCA\\Files_External\\Lib\\Auth\\Password\\LoginUsername' => $baseDir . '/../lib/Lib/Auth/Password/LoginUsername.php',
+     'OCA\\Files_External\\Lib\\Auth\\Password\\Password' => $baseDir . '/../lib/Lib/Auth/Password/Password.php',
+     'OCA\\Files_External\\Lib\\Auth\\Password\\SessionCredentials' => $baseDir . '/../lib/Lib/Auth/Password/SessionCredentials.php',
+     'OCA\\Files_External\\Lib\\Auth\\Password\\UserGlobalAuth' => $baseDir . '/../lib/Lib/Auth/Password/UserGlobalAuth.php',
+@@ -105,6 +106,7 @@
+     'OCA\\Files_External\\Lib\\VisibilityTrait' => $baseDir . '/../lib/Lib/VisibilityTrait.php',
+     'OCA\\Files_External\\Listener\\GroupDeletedListener' => $baseDir . '/../lib/Listener/GroupDeletedListener.php',
+     'OCA\\Files_External\\Listener\\LoadAdditionalListener' => $baseDir . '/../lib/Listener/LoadAdditionalListener.php',
++    'OCA\\Files_External\\Listener\\StoreLoginNameListener' => $baseDir . '/../lib/Listener/StoreLoginNameListener.php',
+     'OCA\\Files_External\\Listener\\StorePasswordListener' => $baseDir . '/../lib/Listener/StorePasswordListener.php',
+     'OCA\\Files_External\\Listener\\UserDeletedListener' => $baseDir . '/../lib/Listener/UserDeletedListener.php',
+     'OCA\\Files_External\\Migration\\DummyUserSession' => $baseDir . '/../lib/Migration/DummyUserSession.php',
+--- ./1/apps/files_external/composer/composer/autoload_static.php	2026-11-05 08:49:40.134513226 +0000
++++ ./0/apps/files_external/composer/composer/autoload_static.php	2026-11-05 08:50:18.415506968 +0000
+@@ -67,6 +67,7 @@
+         'OCA\\Files_External\\Lib\\Auth\\OpenStack\\Rackspace' => __DIR__ . '/..' . '/../lib/Lib/Auth/OpenStack/Rackspace.php',
+         'OCA\\Files_External\\Lib\\Auth\\Password\\GlobalAuth' => __DIR__ . '/..' . '/../lib/Lib/Auth/Password/GlobalAuth.php',
+         'OCA\\Files_External\\Lib\\Auth\\Password\\LoginCredentials' => __DIR__ . '/..' . '/../lib/Lib/Auth/Password/LoginCredentials.php',
++        'OCA\\Files_External\\Lib\\Auth\\Password\\LoginUsername' => __DIR__ . '/..' . '/../lib/Lib/Auth/Password/LoginUsername.php',
+         'OCA\\Files_External\\Lib\\Auth\\Password\\Password' => __DIR__ . '/..' . '/../lib/Lib/Auth/Password/Password.php',
+         'OCA\\Files_External\\Lib\\Auth\\Password\\SessionCredentials' => __DIR__ . '/..' . '/../lib/Lib/Auth/Password/SessionCredentials.php',
+         'OCA\\Files_External\\Lib\\Auth\\Password\\UserGlobalAuth' => __DIR__ . '/..' . '/../lib/Lib/Auth/Password/UserGlobalAuth.php',
+@@ -120,6 +121,7 @@
+         'OCA\\Files_External\\Lib\\VisibilityTrait' => __DIR__ . '/..' . '/../lib/Lib/VisibilityTrait.php',
+         'OCA\\Files_External\\Listener\\GroupDeletedListener' => __DIR__ . '/..' . '/../lib/Listener/GroupDeletedListener.php',
+         'OCA\\Files_External\\Listener\\LoadAdditionalListener' => __DIR__ . '/..' . '/../lib/Listener/LoadAdditionalListener.php',
++        'OCA\\Files_External\\Listener\\StoreLoginNameListener' => __DIR__ . '/..' . '/../lib/Listener/StoreLoginNameListener.php',
+         'OCA\\Files_External\\Listener\\StorePasswordListener' => __DIR__ . '/..' . '/../lib/Listener/StorePasswordListener.php',
+         'OCA\\Files_External\\Listener\\UserDeletedListener' => __DIR__ . '/..' . '/../lib/Listener/UserDeletedListener.php',
+         'OCA\\Files_External\\Migration\\DummyUserSession' => __DIR__ . '/..' . '/../lib/Migration/DummyUserSession.php',

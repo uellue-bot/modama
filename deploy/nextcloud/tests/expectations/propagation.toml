@@ -128,3 +128,23 @@ variant = "stock"
 test = "test_client_sees_a_file_added_two_levels_down"
 outcome = "fail"
 issue = "a file added two levels down changes only its own folder: the sync client, which descends only where the etag changed, never learns of it"
+
+# 35.0.2 with the patch set for 35: the patch does not touch this, as on 23.
+[[expect]]
+version = "35.0.2"
+variant = "patched"
+outcome = "pass"
+
+[[expect]]
+version = "35.0.2"
+variant = "patched"
+test = "test_client_sees_a_file_*_top_level_folder"
+outcome = "fail"
+issue = "a change in a top-level folder does not change the root's etag for the sync client on 33+ (23 to 31 propagated additions and deletions as a side effect of scanning child folders)"
+
+[[expect]]
+version = "35.0.2"
+variant = "patched"
+test = "test_client_sees_a_file_added_two_levels_down"
+outcome = "fail"
+issue = "a file added two levels down changes only its own folder: the sync client, which descends only where the etag changed, never learns of it"

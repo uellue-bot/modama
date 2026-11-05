@@ -13,13 +13,14 @@ variant = "stock"
 outcome = "fail"
 issue = "#13/#35: a back-end 500 or 502 puts the external storage offline"
 
+# With the part (23.0.3 patches/, 35 patches-35/): fixed.
 [[expect]]
-version = "23.0.3"
+version = "*"
 variant = "parts"
 outcome = "pass"
 
 [[expect]]
-version = "23.0.3"
+version = "*"
 variant = "patched"
 outcome = "pass"
 

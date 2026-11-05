@@ -119,7 +119,7 @@ def pytest_collection_modifyitems(config, items):
             items.remove(item)
             deselected.append(item)
             continue
-        applied = parts_of(variant) if not variant.startswith("image:") else []
+        applied = parts_of(variant, version) if not variant.startswith("image:") else []
         contains = any(a == part or a.split("-", 1)[-1] == part for a in applied)
         row = matching_row(
             expectations.get(part, []),

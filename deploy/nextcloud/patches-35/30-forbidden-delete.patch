@@ -1,0 +1,45 @@
+Patch part 30-forbidden-delete.
+Forbidden delete on external storage: a delete that the back-end refuses (immutable file, ACL) must not leave a stale trash entry that hides the file, and a move out of the storage whose delete of the source is refused must not leave a copy behind. Port to 35: the trash bin's second delete attempt let the ForbiddenException escape before the trash row was removed; moveFromStorage removes the copied target. Tracker: #28, #119.
+
+--- ./1/lib/private/Files/Storage/Common.php	2026-11-05 08:36:19.833619792 +0000
++++ ./0/lib/private/Files/Storage/Common.php	2026-11-05 08:38:24.264879094 +0000
+@@ -638,6 +638,10 @@
+ 				} else {
+ 					$result = $sourceStorage->unlink($sourceInternalPath);
+ 				}
++			} catch (ForbiddenException $e) {
++				// the source storage refused to delete: leave no copy behind
++				$this->remove($targetInternalPath);
++				throw $e;
+ 			} finally {
+ 				if ($preserveCacheOnDelete) {
+ 					/** @var ObjectStoreStorage $sourceStorage */
+--- ./1/apps/files_trashbin/lib/Trashbin.php	2026-11-05 08:36:19.837619895 +0000
++++ ./0/apps/files_trashbin/lib/Trashbin.php	2026-11-05 08:38:32.477094949 +0000
+@@ -34,6 +34,7 @@
+ use OCP\Files\Events\Node\BeforeNodeDeletedEvent;
+ use OCP\Files\File;
+ use OCP\Files\Folder;
++use OCP\Files\ForbiddenException;
+ use OCP\Files\IMimeTypeLoader;
+ use OCP\Files\IRootFolder;
+ use OCP\Files\Node;
+@@ -366,10 +367,14 @@
+ 		}
+ 
+ 		if ($sourceStorage->file_exists($sourceInternalPath)) { // failed to delete the original file, abort
+-			if ($sourceStorage->is_dir($sourceInternalPath)) {
+-				$sourceStorage->rmdir($sourceInternalPath);
+-			} else {
+-				$sourceStorage->unlink($sourceInternalPath);
++			try {
++				if ($sourceStorage->is_dir($sourceInternalPath)) {
++					$sourceStorage->rmdir($sourceInternalPath);
++				} else {
++					$sourceStorage->unlink($sourceInternalPath);
++				}
++			} catch (ForbiddenException $e) {
++				// the storage refused to delete: the file stays, the trash entry is removed below
+ 			}
+ 
+ 			if ($sourceStorage->file_exists($sourceInternalPath)) {

@@ -17,12 +17,13 @@ variant = "stock"
 outcome = "fail"
 issue = "no patch revision: a changed patch set with the same Nextcloud version is not applied from the image to the volume"
 
+# With the part (23.0.3 patches/, 35 patches-35/): the field is there.
 [[expect]]
-version = "23.0.3"
+version = "*"
 variant = "patched"
 outcome = "pass"
 
 [[expect]]
-version = "23.0.3"
+version = "*"
 variant = "parts"
 outcome = "pass"

@@ -7,7 +7,10 @@ Our changes to Nextcloud are kept as one patch file per purpose in
 credentials in the database, the handling of errors from the WebDAV back-end, and a
 few smaller ones. Each file starts with a description and the tracker items it belongs
 to. The files are applied in name order as part of building the Docker image, until
-the changes are possibly upstreamed in the future.
+the changes are possibly upstreamed in the future. `patches/` is written for the
+version in production (23.0.3); the port to another major lives in
+`deploy/nextcloud/patches-<major>/` (`patches-35/` for 35.x) with only the parts that
+version still needs, as the patch tests (`deploy/nextcloud/tests/`) show.
 
 In the Nextcloud Docker image there is a "baked in" version of the source code
 in /usr/src/nextcloud and the "production" version of the source code in

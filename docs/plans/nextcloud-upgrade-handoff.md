@@ -99,6 +99,40 @@ test suite on the patched tree ("all normal tests must pass except where we chan
 mirror them); #213 spike (baked read-only image, read-only `config.php`); cron container (#131); the shellcheck warning in
 `deploy/runtest.sh` (belongs to the MR on `test-deploy`); pre-install snapshot to cut the 40 s stack start.
 
+## The patch set for 35 (2026-11-05)
+
+`deploy/nextcloud/patches-35/` is the port of the parts still needed on 35 (the matrix on stock 28 to 35 says
+which): `00-version` (`35.0.2.2.1`), `10-loginusername`, `20-dav-errors`, `30-forbidden-delete`, `50-remote-logging`.
+Left out: `40-sabre-forbidden` (handled upstream since 33, see the sabre-forbidden rows), `21-dav-timeout` (upstream has
+`davstorage.request_timeout` since 27: a config value, to set at the jump) and `60-http-client-streaming` (tabled by the
+principal as a separate step). The test harness picks `patches-<major>/` when it exists, else `patches/` (23.0.3);
+`Dockerfile.variant` takes `PATCHES_DIR`. What the port had to change beyond line offsets:
+
+* `10`: 35 has no `connectHook`; the mechanism is modelled on 35's own `LoginCredentials` plus a listener
+  (`StoreLoginNameListener`). The listener is on `PostLoginEvent` with priority 100: 35's `MountCacheService`
+  registers the storages for the user on that same event, so the login name has to be saved before it runs, and the
+  mechanism's fallback reads the session's `loginname` (set before the events) rather than the credentials store (set
+  after). The identifier `password::loginname/username` is unchanged, so saved login names survive the jump. The
+  app's composer classmap is authoritative on 35: new classes have to be listed in `autoload_classmap.php` and
+  `autoload_static.php`, or they do not exist.
+* `20`: `\OC::$server->getLogger()` and `ILogger` are gone; `$this->logger->warning(..., ['exception' => $e])`. 35's
+  `propfind()` initialises `$response = false`, so the 502 branch's `return` degrades cleanly there (the user still
+  gets 404 for the storage while the back-end is down: the open question for the principal).
+* `30`: 35's `move2trash` already catches the first failure; the second delete attempt let the `ForbiddenException`
+  escape before `deleteTrashRow` ran, which is the `oc_files_trash` row seen on 33/35. `Common::moveFromStorage` had a
+  `finally` only; the port removes the copied target on `ForbiddenException` and rethrows.
+* `50`: `\OCP\Server::get(LoggerInterface::class)->error(..., ['exception' => $e])` in both branches.
+
+The P1 helper (`helpers_loginusername.py`) had to learn two things about 35: a UI login POST is refused without an
+`Origin` header of a trusted domain (`LoginController::tryLogin`), and `/apps/files/` redirects (follow it for the
+request token); the remember-me field is `rememberme` (23: `remember_login`). P7's module fixture now always restores
+a stack it left stopped (the following test files found a dead container once P8 existed).
+
+Verified (2026-11-05): the full matrix on 35.0.2 (stock, patched, one job per ported part) and on 23.0.3, every cell
+as expected, no harness error: 35.0.2 patched 77 passed + 7 known defects (refused rename, four propagation cases,
+revision 10 twice), stock 50 + 34 reproductions; 23.0.3 patched 81 + 5, stock 47 + 39. The `parts`/`patched`
+expectation rows are `version = "*"` where 23 and 35 agree.
+
 ## Confirmed on the real back-end (2026-11-04)
 
 `deploy/nextcloud/tests/real-backend/probe.py` builds the situations of P2 to P4 on the real file system behind WSGIDAV

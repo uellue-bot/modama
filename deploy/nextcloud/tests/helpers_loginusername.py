@@ -60,6 +60,19 @@ class WebSession:
         m = re.search(r'data-requesttoken="([^"]+)"', html)
         return m.group(1) if m else None
 
+    def page_token(self, path, hops=3):
+        """(status, token) of a page of the logged-in session, following redirects on
+        this host (35 sends /apps/files/ on to /apps/files/files)."""
+        for _ in range(hops):
+            status, page, resp = self.request("GET", path)
+            location = (
+                resp.headers.get("Location") if status in (301, 302, 303) else None
+            )
+            if not location:
+                return status, self._token(page)
+            path = urllib.parse.urlsplit(location).path or "/"
+        return status, None
+
     def login(self, login_name, password, remember=False):
         """Log in through the form with what a user types; returns the HTTP status of the POST."""
         status, html, _ = self.request("GET", "/login")
@@ -72,7 +85,8 @@ class WebSession:
                 "password": password,
                 "timezone": "UTC",
                 "timezone_offset": "0",
-                **({"remember_login": "1"} if remember else {}),
+                # the field is remember_login up to 23 and rememberme on 35
+                **({"remember_login": "1", "rememberme": "1"} if remember else {}),
                 "requesttoken": token,
             }
         ).encode()
@@ -80,12 +94,16 @@ class WebSession:
             "POST",
             "/login",
             body,
-            {"Content-Type": "application/x-www-form-urlencoded"},
+            {
+                "Content-Type": "application/x-www-form-urlencoded",
+                # 35 refuses a UI login without an Origin of a trusted domain
+                "Origin": self.base,
+                "Referer": f"{self.base}/login",
+            },
         )
         if status in (301, 302, 303):
             # a page of the logged-in session gives the token for DAV requests
-            _, page, _ = self.request("GET", "/apps/files/")
-            self.token = self._token(page)
+            _, self.token = self.page_token("/apps/files/")
         return status
 
     def remembered_copy(self):
@@ -104,8 +122,7 @@ class WebSession:
 
     def open_files_app(self):
         """Visit the files app (this is where a remembered login takes place); returns the status."""
-        status, page, _ = self.request("GET", "/apps/files/")
-        self.token = self._token(page)
+        status, self.token = self.page_token("/apps/files/")
         return status
 
     def dav(self, method, path, headers=None, data=None):

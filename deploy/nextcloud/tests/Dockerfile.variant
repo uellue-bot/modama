@@ -6,12 +6,14 @@
 # Built by nctest/variants.py, with the build context deploy/nextcloud/:
 #   docker build -f tests/Dockerfile.variant --build-arg NEXTCLOUD_VERSION=23.0.3 \
 #       --build-arg "PARTS=20-dav-errors 30-forbidden-delete" deploy/nextcloud
+# PATCHES_DIR is the patch directory of the version (patches/ for 23, patches-35/ for 35).
 ARG NEXTCLOUD_VERSION
 FROM nextcloud:${NEXTCLOUD_VERSION}-apache
 
 ARG PARTS=""
+ARG PATCHES_DIR=patches
 
-COPY patches/ /usr/src/nextcloud-patches/
+COPY ${PATCHES_DIR}/ /usr/src/nextcloud-patches/
 
 # `patch` comes with the images up to at least 23; fetch it where it is missing.
 RUN set -eu; \

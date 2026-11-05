@@ -37,12 +37,13 @@ MARK = {
 }
 
 
-def parts_with_tests():
+def parts_with_tests(version):
+    """The patch parts of this version that have tests (an expectations file)."""
     names = {
         tomllib.loads(p.read_text())["part"]
         for p in (TESTS_DIR / "expectations").glob("*.toml")
     }
-    stems = {p.split("-", 1)[-1] for p in all_parts()}
+    stems = {p.split("-", 1)[-1] for p in all_parts(version)}
     return sorted(names & stems)
 
 
@@ -52,7 +53,8 @@ def make_jobs(versions, variants):
         for variant in variants:
             if variant == "parts":
                 jobs += [
-                    (version, f"parts:{part}", part) for part in parts_with_tests()
+                    (version, f"parts:{part}", part)
+                    for part in parts_with_tests(version)
                 ]
             else:
                 jobs.append((version, variant, None))

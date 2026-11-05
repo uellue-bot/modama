@@ -18,13 +18,14 @@ variant = "stock"
 outcome = "fail"
 issue = "#28/#119: a refused delete (403) leaves a stale trash entry that the user is offered in the trash bin and that masks the file; a refused move from the storage into the home leaves a copy that shows up at the next scan"
 
+# With the part (23.0.3 patches/, 35 patches-35/): fixed, except the rename (below).
 [[expect]]
-version = "23.0.3"
+version = "*"
 variant = "patched"
 outcome = "pass"
 
 [[expect]]
-version = "23.0.3"
+version = "*"
 variant = "parts"
 outcome = "pass"
 
@@ -47,14 +48,14 @@ outcome = "fail"
 issue = "a refused rename within the storage is answered with a 500 instead of a 403 (not part of this patch part)"
 
 [[expect]]
-version = "23.0.3"
+version = "*"
 variant = "parts"
 test = "test_refused_rename_is_answered_with_403"
 outcome = "fail"
 issue = "not fixed by the patch part: a rename does not go through Common::moveFromStorage"
 
 [[expect]]
-version = "23.0.3"
+version = "*"
 variant = "patched"
 test = "test_refused_rename_is_answered_with_403"
 outcome = "fail"

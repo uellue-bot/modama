@@ -1,0 +1,35 @@
+Patch part 20-dav-errors.
+WebDAV external storage: a back-end 500 becomes a ForbiddenException, a 502 is ignored, and the exceptions are logged as warnings, so that a hiccup in the back-end does not take the storage offline. Tracker: #13, #35.
+
+--- ./1/lib/private/Files/Storage/DAV.php	2026-11-05 08:36:19.825619586 +0000
++++ ./0/lib/private/Files/Storage/DAV.php	2026-11-05 08:38:19.804761838 +0000
+@@ -1169,14 +1169,29 @@
+ 			} elseif ($e->getHttpStatus() === Http::STATUS_FORBIDDEN) {
+ 				// The operation is forbidden. Fail somewhat gracefully
+ 				throw new ForbiddenException(get_class($e) . ':' . $e->getMessage(), false);
++			} elseif ($e->getHttpStatus() === Http::STATUS_INTERNAL_SERVER_ERROR) {
++				// The operation led to an internal server error. Still fail somewhat gracefully,
++				// assume the issue was somehow a permission error in the server.
++				// Don't take the storage offline!
++				$this->logger->warning(get_class($e) . ': ' . $e->getMessage(), ['app' => 'files_external', 'exception' => $e]);
++				throw new ForbiddenException(get_class($e) . ':' . $e->getMessage(), false);
++			} elseif ($e->getHttpStatus() === Http::STATUS_BAD_GATEWAY) {
++				// We log a bad gateway, but don't do anything else
++				// Could be a hiccup in a proxy or gateway.
++				// Don't take the storage offline!
++				$this->logger->warning(get_class($e) . ': ' . $e->getMessage(), ['app' => 'files_external', 'exception' => $e]);
++				return;
+ 			}
++			$this->logger->warning(get_class($e) . ': ' . $e->getMessage(), ['app' => 'files_external', 'exception' => $e]);
+ 			throw new StorageNotAvailableException(get_class($e) . ': ' . $e->getMessage());
+ 		} elseif ($e instanceof ClientException) {
+ 			// connection timeout or refused, server could be temporarily down
++			$this->logger->warning(get_class($e) . ': ' . $e->getMessage(), ['app' => 'files_external', 'exception' => $e]);
+ 			throw new StorageNotAvailableException(get_class($e) . ': ' . $e->getMessage());
+ 		} elseif ($e instanceof \InvalidArgumentException) {
+ 			// parse error because the server returned HTML instead of XML,
+ 			// possibly temporarily down
++			$this->logger->warning(get_class($e) . ': ' . $e->getMessage(), ['app' => 'files_external', 'exception' => $e]);
+ 			throw new StorageNotAvailableException(get_class($e) . ': ' . $e->getMessage());
+ 		} elseif (($e instanceof StorageNotAvailableException) || ($e instanceof StorageInvalidException)) {
+ 			// rethrow

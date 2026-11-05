@@ -37,11 +37,10 @@ def images(stack):
 def _state(request, stack):
     state = {"dirty": False}
     yield state
-    config = request.config
-    if state["dirty"] and (
-        config.getoption("--keep-stack") or config.getoption("--reuse-stack")
-    ):
-        stack.up()  # leave a clean stack of the variant behind
+    if state["dirty"]:
+        # leave a clean stack of the variant behind: the test files after this one
+        # (and a kept or reused stack) must not find a swapped or stopped container
+        stack.up()
 
 
 @pytest.fixture

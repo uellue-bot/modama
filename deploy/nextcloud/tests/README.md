@@ -20,7 +20,7 @@ Needs Docker with Compose 2.20 or later and Python 3.11 or later. The tests inst
 |---|---|
 | `--nc-version 23.0.3` | version of the official `nextcloud:<version>-apache` image |
 | `--variant stock` | the official image |
-| `--variant patched` | with all parts of `../patches/` |
+| `--variant patched` | with all parts of the version's patch directory: `../patches-<major>/` if it exists (the port to that major), else `../patches/` (production's, for 23.0.3) |
 | `--variant parts:dav-errors,forbidden-delete` | with only these parts (name or file name without `.patch`) |
 | `--variant image:<tag>` | an existing image, e.g. the one built from `../Dockerfile` |
 | `--slot N` | stack number, see below (default 0) |

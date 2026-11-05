@@ -13,12 +13,13 @@ variant = "stock"
 outcome = "fail"
 issue = "RemoteException not logged: 404/503 answers of remote.php leave no entry in nextcloud.log"
 
+# With the part (23.0.3 patches/, 35 patches-35/): fixed.
 [[expect]]
-version = "23.0.3"
+version = "*"
 variant = "parts"
 outcome = "pass"
 
 [[expect]]
-version = "23.0.3"
+version = "*"
 variant = "patched"
 outcome = "pass"
