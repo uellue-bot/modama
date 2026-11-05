@@ -133,6 +133,19 @@ as expected, no harness error: 35.0.2 patched 77 passed + 7 known defects (refus
 revision 10 twice), stock 50 + 34 reproductions; 23.0.3 patched 81 + 5, stock 47 + 39. The `parts`/`patched`
 expectation rows are `version = "*"` where 23 and 35 agree.
 
+## Upstream's test suite on the patched 35 tree (2026-11-05)
+
+`deploy/nextcloud/tests/upstream/` (README there): an image of our 35 base plus the `nextcloud/server` tree at
+v35.0.2 with 3rdparty and the dev dependencies, the parts applied as a commit (`00-version` left out: no code, and
+git's `version.php` differs from the tarball's); `run-in-container.sh` installs into sqlite as `autotest.sh` does
+and runs the suites of the areas we touch; `compare.py` diffs the JUnit results of stock and patched. Result: 2200
+tests (`tests/lib/Files/Storage`, `files_trashbin`, the DAV connector, `files_external` without backends, and
+`WebdavTest` against our stub), identical outcomes on both trees: **nothing fails only with the parts**, so the
+exceptions list of requirements 2.7 is empty. Six fail on both: upstream's `BearerAuthAwareSabreClientTest` (its
+class lives inside `DAV.php`, not in the classmap) and the two mimetype cases of `WebdavTest` (the stub answers
+`application/octet-stream`). Needed for the webdav suite: `allow_local_remote_servers`, as `autotest-external.sh`
+sets it. Not run: the whole `tests/lib` (hours) and suites of areas the parts do not touch.
+
 ## The jump (2026-11-05)
 
 Design: `docs/plans/nextcloud-jump.md`; code: `deploy/nextcloud/jump/` (`jump.py`, `seed.py`, README);
