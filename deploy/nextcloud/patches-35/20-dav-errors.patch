@@ -1,9 +1,9 @@
 Patch part 20-dav-errors.
-WebDAV external storage: a back-end 500 becomes a ForbiddenException, a 502 is ignored, and the exceptions are logged as warnings, so that a hiccup in the back-end does not take the storage offline. Tracker: #13, #35.
+WebDAV external storage: a back-end 500 (the back-end answers 500 for permission problems) becomes a ForbiddenException and does not take the storage offline. A 502 (the gateway: the back-end is down) is not ignored, as the earlier revision of this part did: an ignored 502 let the scanner take the files for gone and forget them, with every share into the storage. It takes the storage offline as upstream does, but for external_storage.availability_delay seconds (Availability::recheckDelay(), upstream's 600 by default; the mark is dated that far ahead and the recheck comes that long after it, so a storage is tried again after about twice the value) instead of ten minutes. Tracker: #13, #35.
 
 --- ./1/lib/private/Files/Storage/DAV.php	2026-11-05 08:36:19.825619586 +0000
-+++ ./0/lib/private/Files/Storage/DAV.php	2026-11-05 08:38:19.804761838 +0000
-@@ -1169,14 +1169,29 @@
++++ ./0/lib/private/Files/Storage/DAV.php	2026-11-05 15:42:30.152603768 +0000
+@@ -1169,14 +1169,23 @@
  			} elseif ($e->getHttpStatus() === Http::STATUS_FORBIDDEN) {
  				// The operation is forbidden. Fail somewhat gracefully
  				throw new ForbiddenException(get_class($e) . ':' . $e->getMessage(), false);
@@ -13,12 +13,6 @@ WebDAV external storage: a back-end 500 becomes a ForbiddenException, a 502 is i
 +				// Don't take the storage offline!
 +				$this->logger->warning(get_class($e) . ': ' . $e->getMessage(), ['app' => 'files_external', 'exception' => $e]);
 +				throw new ForbiddenException(get_class($e) . ':' . $e->getMessage(), false);
-+			} elseif ($e->getHttpStatus() === Http::STATUS_BAD_GATEWAY) {
-+				// We log a bad gateway, but don't do anything else
-+				// Could be a hiccup in a proxy or gateway.
-+				// Don't take the storage offline!
-+				$this->logger->warning(get_class($e) . ': ' . $e->getMessage(), ['app' => 'files_external', 'exception' => $e]);
-+				return;
  			}
 +			$this->logger->warning(get_class($e) . ': ' . $e->getMessage(), ['app' => 'files_external', 'exception' => $e]);
  			throw new StorageNotAvailableException(get_class($e) . ': ' . $e->getMessage());
@@ -33,3 +27,40 @@ WebDAV external storage: a back-end 500 becomes a ForbiddenException, a 502 is i
  			throw new StorageNotAvailableException(get_class($e) . ': ' . $e->getMessage());
  		} elseif (($e instanceof StorageNotAvailableException) || ($e instanceof StorageInvalidException)) {
  			// rethrow
+--- ./1/lib/private/Files/Storage/Wrapper/Availability.php	2026-11-05 15:34:08.111306609 +0000
++++ ./0/lib/private/Files/Storage/Wrapper/Availability.php	2026-11-05 15:42:30.152603768 +0000
+@@ -31,10 +31,18 @@
+ 		parent::__construct($parameters);
+ 	}
+ 
++	/**
++	 * Seconds before a storage found unavailable is tried again: the system value
++	 * external_storage.availability_delay, by default RECHECK_TTL_SEC (patch part 20-dav-errors).
++	 */
++	public static function recheckDelay(): int {
++		return Server::get(IConfig::class)->getSystemValueInt('external_storage.availability_delay', self::RECHECK_TTL_SEC);
++	}
++
+ 	public static function shouldRecheck($availability): bool {
+ 		if (!$availability['available']) {
+ 			// trigger a recheck if TTL reached
+-			if ((time() - $availability['last_checked']) > self::RECHECK_TTL_SEC) {
++			if ((time() - $availability['last_checked']) > self::recheckDelay()) {
+ 				return true;
+ 			}
+ 		}
+@@ -294,12 +302,12 @@
+ 	 * @throws StorageNotAvailableException
+ 	 */
+ 	protected function setUnavailable(?StorageNotAvailableException $e): void {
+-		$delay = self::RECHECK_TTL_SEC;
++		$delay = self::recheckDelay();
+ 		if ($e instanceof StorageAuthException) {
+ 			$delay = max(
+ 				// 30min
+ 				$this->config->getSystemValueInt('external_storage.auth_availability_delay', 1800),
+-				self::RECHECK_TTL_SEC
++				self::recheckDelay()
+ 			);
+ 		}
+ 		$this->available = false;

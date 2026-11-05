@@ -1,17 +1,27 @@
-# Part 20-dav-errors: a back-end 500/502 must not take the external storage offline.
+# Part 20-dav-errors: a back-end 500/502 must not take the external storage offline for long.
 # Tests not listed per name share the rows below; the controls pass everywhere.
 #
 # Stock: needed on every version run so far (23.0.3, 28.0.14, 31.0.14, 33.0.10, 35.0.2,
 # 2026-11-04): a 500 or 502 to MKCOL, DELETE or to the PROPFIND that checks a folder takes
-# the storage offline and the user (a sync client) gets 503 for the whole storage. "*" says
-# "still needed": a newer version that no longer shows the issue is reported NOT REPRODUCED.
+# the storage offline for ten minutes and the user (a sync client) gets 503 for the whole
+# storage. "*" says "still needed": a newer version that no longer shows the issue is
+# reported NOT REPRODUCED.
 part = "dav-errors"
 
 [[expect]]
 version = "*"
 variant = "stock"
 outcome = "fail"
-issue = "#13/#35: a back-end 500 or 502 puts the external storage offline"
+issue = "#13/#35: a back-end 500 or 502 puts the external storage offline for ten minutes"
+
+# Stock never forgets the files during an outage (it takes the storage offline instead);
+# the test guards the part against the mistake of its revision before 2026-11-05, which
+# ignored a 502 and let the scanner forget the files and the shares into the storage.
+[[expect]]
+version = "*"
+variant = "stock"
+test = "test_a_total_outage_does_not_make_nextcloud_forget_*"
+outcome = "pass"
 
 # With the part (23.0.3 patches/, 35 patches-35/): fixed.
 [[expect]]

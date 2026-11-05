@@ -8,7 +8,8 @@
         "versions_retention_obligation": "30, auto",
         "htaccess.RewriteBase": "/nextcloud",
         "overwritewebroot": "/nextcloud",
-        "allow_local_remote_servers": true
+        "allow_local_remote_servers": true,
+        "external_storage.availability_delay": 10
     },
     "apps": {
         "core": {
