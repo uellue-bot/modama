@@ -57,15 +57,16 @@ make no difference to Nextcloud (it reacts to the status), so P2 and P3 keep the
   listing, not after a scan, not on disk); a refused rename within the storage answers 500
   (`ForbiddenException` page; not part of the patch); an allowed delete goes to the trash.
   The same as the tests show with the stub.
-* **P2**, back-end down: `oc_storages.available` stays 1 and the storage works at once when
-  the back-end is back (listing, reading, MKCOL, PUT). While it is down the home lists fine
-  and the storage root answers 207 to depth 0, but **every folder and every known file
-  answers 404** (MKCOL 409). That comes from the part's 502 branch: `convertException`
-  returns, `propfind()` falls through with `$response` unset (a PHP warning per request in
-  `nextcloud.log`) and the caller takes "not found". The stub tests do not cover "the
-  back-end is entirely down"; on stock 23 the user gets 503 instead. For a sync client a 404
-  on a folder it knows means "deleted on the server", which is worse than a 503 ("come back
-  later"): to decide with the principal, then a test.
+* **P2**, back-end down, with the part's revision of 2026-11-05 (`report-2026-11-05.md`, on
+  35 read-only): while it is down the home lists fine with the storage in it, everything
+  inside the storage answers 503 (MKCOL, DELETE, listings, a known file), `oc_storages`
+  marks it unavailable; 18 s after the back-end is back the listing answers 207 again, the
+  file ids are the same as before (shares survive), MKCOL and PUT work at once. Before that
+  revision (`report-2026-11-04*.md`, 23 patched): `oc_storages.available` stayed 1, **every
+  folder and every known file answered 404** (MKCOL 409) because the part's 502 branch made
+  `propfind()` return nothing, and a DELETE during the outage dropped the file's cache row
+  (on 35 a listing dropped the storage's whole cache): the shares into the storage dangled.
+  That is now covered by two tests of P2 (`test_a_total_outage_*`).
 
 ## Findings outside the tests
 

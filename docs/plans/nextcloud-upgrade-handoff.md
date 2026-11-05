@@ -153,12 +153,38 @@ first: the part's 502 branch makes `propfind()` return false, the storage stays 
 folder**: the storage's whole cache was rebuilt with new file ids, and every share into the storage dangled (the
 "3 of 8" after the first rehearsal was this, not a lazy scan). Stock always goes way (a). The stub tests of P2 did
 not see it because they script single methods and paths, never a total outage (the root check keeps succeeding).
-Proposal for the principal: the 502 branch should keep stock's exception (safe: 503, no cache change) and the part
-should instead shorten the recheck delay, which is hard-coded (only the authentication case has
-`external_storage.auth_availability_delay`), so that the storage is back within seconds; and the suite gets a test
-"a total outage must not make Nextcloud forget the files or the shares" (expected to fail on today's part) plus
-"after the outage the storage is back within seconds" (expected to fail on stock, 600 s). Production on 23 patched
-has the same code paths; not reproduced there yet.
+**Fixed the same evening (user's decision: "a real issue that we should fix", shorten the delay):** the part's
+new revision (`patches/20-dav-errors.patch` and `patches-35/20-dav-errors.patch`, generated from the scratch trees
+with `diff -ruN` of the two files each) drops the 502 branch, so a 502 falls through to stock's warning and
+`StorageNotAvailableException`, and makes the recheck delay a system value: `Availability::recheckDelay()` reads
+`external_storage.availability_delay` (default `RECHECK_TTL_SEC`) in `shouldRecheck()` and `setUnavailable()`;
+upstream dates the mark `delay` seconds ahead and rechecks `delay` after it, so a storage is tried again after about
+twice the value. `nextcloud-config.json` sets 10 (the harness imports it, so the test stacks have it too); the 35
+patch revision is bumped to `35.0.2.2.2` (`00-version`), 23's stays at `.7` (production's; whether production 23 gets
+this revision before the jump is the user's call). **The mechanism, pinned down with the stub on the previous
+revision** (scratch scenarios, one storage each, cache rows compared): on 23 a DELETE during the outage answers 500
+and drops the file's cache row (the file is on the back-end; a share of it dangles, the file is re-found with a new
+id), and a MKCOL answers 405 yet creates a phantom row; on 35 the first listing of a folder below a partly scanned
+root (size -1, which is what WSGIDAV's answers leave behind, the stub reports folder sizes) answers 500 and drops the
+storage's **whole** cache. Listings and GETs alone forget nothing. The two new P2 tests build a production-like
+storage (sharing on, root and `/dir/` listed, `/bad/` never; `/dir` and `/dir/inner.txt` shared with a user and as
+links) and run an outage with listings, a GET, a DELETE and a MKCOL: `test_a_total_outage_does_not_make_nextcloud_
+forget_the_files` (ids unchanged, the four shares serve, no phantom folder; availability reset by SQL so that only
+the forgetting is tested) and `test_the_storage_is_back_within_seconds_after_a_total_outage` (back for the owner
+and the sharee within `2 * delay + 10` s). Verified: both fail on the previous revision's images of 23 and 35
+(`nctest/nextcloud:23.0.3-p136517c290`, `35.0.2-p8687400e15`), pass with the new part; stock passes the first
+(it never forgets) and fails the second (ten minutes). The existing 502 cases of P2 changed meaning: a 502 may now
+cost 503 inside the storage for seconds (`GRACE`, `check_usable(back_within=…)`, the home folder must stay listable
+with the storage in it, which stock's `FailedCache` root entry guarantees), a 500 is still refused without 503.
+P2 on 23.0.3 and 35.0.2, stock and the part: all as expected (matrix, 2026-11-05 evening). The test deployment
+(strict read-only model) took the new revision the way the jump README now describes (build both images, `admin occ
+upgrade`, `admin python3 /applyconfig.py`, `up -d`): `runtest.sh` 44/44, and the probe
+(`real-backend/report-2026-11-05.md`, `probe.py` now compares the file ids across the outage and times the recovery)
+shows 503 inside the storage while the back-end is down, the home folder listed with the storage, the listing back
+**18 s** after the back-end, identical file ids, MKCOL and PUT accepted at once. Seen in passing: `occ upgrade`
+on the jumped database prints a schema-check warning (`oc_share_external.id` autoincrement differs, an unexpected
+index `text_steps_doc_id_id_index`); harmless for the upgrade (it completes), but `occ db:schema:check -v` should
+become part of the jump's check phase and the two findings be looked at before production.
 
 ## Upstream's test suite on the patched 35 tree (2026-11-05)
 

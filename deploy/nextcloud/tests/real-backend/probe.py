@@ -170,6 +170,28 @@ class Nextcloud:
             urllib.request.unquote(h).rstrip("/").rsplit("/", 1)[-1] for h in hrefs[1:]
         )
 
+    def ids(self, path):
+        """name -> oc:id of a listing: what a sync client knows the files by."""
+        r = self.dav(
+            "PROPFIND",
+            path,
+            headers={"Depth": "1"},
+            body=b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:" '
+            b'xmlns:oc="http://owncloud.org/ns"><d:prop><oc:id/></d:prop></d:propfind>',
+        )
+        if r.status != 207:
+            return f"status {r.status}"
+        ids = {}
+        for block in r.text.split("<d:response>")[1:]:
+            href = re.search(r"<d:href>([^<]*)</d:href>", block)
+            fileid = re.search(r"<oc:id>([^<]*)</oc:id>", block)
+            if href and fileid:
+                name = (
+                    urllib.request.unquote(href.group(1)).rstrip("/").rsplit("/", 1)[-1]
+                )
+                ids[name] = fileid.group(1)
+        return ids
+
     def trash(self):
         r = http(
             "PROPFIND",
@@ -259,7 +281,11 @@ def main():
     nc = Nextcloud()
     occ("trashbin:cleanup", nc.uid, check=False)
     try:
-        say("# Real back-end check of P2, P3, P4 (test deployment, 23.0.3 patched)\n")
+        version = re.search(r"versionstring: (\S+)", occ("status").stdout)
+        say(
+            "# Real back-end check of P2, P3, P4 (test deployment, Nextcloud "
+            f"{version.group(1) if version else '?'} with the patch parts)\n"
+        )
         say("## Raw answers of the back-end to alice\n")
         say("| request | answer |\n|---|---|")
         for method, path, hdr in (
@@ -378,6 +404,7 @@ def main():
 
         say("## P2: the back-end is down (502 from nginx), through Nextcloud\n")
         mark = nc.log_mark()
+        ids_before = nc.ids(f"/{MOUNT}/")
         compose("stop", "webdav-backend")
         a = raw("MKCOL", "/adhoc/rb/newdir")
         say(f"- raw MKCOL while down: {a.shape()}")
@@ -402,6 +429,19 @@ def main():
         say(f"- back-end up again: {backend_up()}")
         a = nc.propfind(f"/{MOUNT}/", "1")
         say(f"- PROPFIND of rb/ right after: {a.status}")
+        started = time.monotonic()
+        while a.status == 503 and time.monotonic() - started < 120:
+            time.sleep(1)
+            a = nc.propfind(f"/{MOUNT}/", "1")
+        say(
+            f"- PROPFIND of rb/ {time.monotonic() - started:.0f} s after the back-end: {a.status} "
+            f"(the part sets external_storage.availability_delay, stock waits 600 s and more)"
+        )
+        ids_after = nc.ids(f"/{MOUNT}/")
+        say(
+            f"- file ids of rb/ the same as before the outage (shares survive): {ids_after == ids_before}"
+            + ("" if ids_after == ids_before else f": {ids_before} -> {ids_after}")
+        )
         a = nc.dav("GET", f"/{MOUNT}/public/a.txt")
         say(f"- GET public/a.txt right after: {a.status}")
         a = nc.dav("MKCOL", f"/{MOUNT}/newdir")

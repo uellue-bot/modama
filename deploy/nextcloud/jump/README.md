@@ -76,3 +76,16 @@ The served container cannot write its configuration (mounted read-only, told so 
 `NC_config_is_read_only`); `readonly-config.sh` rewrites `apps_paths` for the baked tree
 and leaves the 23 install's `*.config.php` snippets behind in `nextcloud-config.previous`.
 The html volume is not used afterwards; keep it until the switch is accepted.
+
+A new image revision (the fifth version field bumped in `patches-35/00-version.patch`) is
+taken into use the same way; the served container refuses to start while the database is
+behind the image, so the order is:
+
+```bash
+docker build -f nextcloud/Dockerfile.35 -t iffregistry.fz-juelich.de/weber/data-management-system/nextcloud:35 nextcloud
+docker build -f nextcloud/Dockerfile.35-readonly -t iffregistry.fz-juelich.de/weber/data-management-system/nextcloud:35-readonly nextcloud
+$RO stop nextcloud
+$RO --profile admin run --rm admin occ upgrade
+$RO --profile admin run --rm admin python3 /applyconfig.py   # nextcloud-config.json etc.
+$RO up -d nextcloud
+```

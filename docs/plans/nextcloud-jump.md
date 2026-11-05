@@ -131,6 +131,26 @@ flag, so `occ` runs as www-data through `docker compose exec -u www-data` instea
 sanitising as a phase of `jump.py`; mirroring; the `*.config.php` of the image that read `REDIS_HOST` etc. are not
 needed any more, but the variables are still passed.
 
+**What upstream and others say about it (looked up 2026-11-05, nothing invented):** no official recipe for a
+read-only served container exists. Upstream supports the two ingredients: `config_is_read_only` is documented in
+`config.sample.php` ("In certain environments, it is desired to have a read-only configuration file. When this
+switch is set to `true`, writing to the config file will be forbidden. [...] when updating Nextcloud, it is required
+to make the configuration file writable again and to set this switch to `false` for the update process"), with the
+`NC_<key>` environment override ("Example for CLI: `NC_serverid=42 occ config:list system`"), and `apps_paths` has
+its `writable` key; the hardening guide recommends the data directory outside the web root and `NEXTCLOUD_CONFIG_DIR`
+to move `config/` out of it (nothing about a read-only tree). The docker README runs `occ` as
+`docker exec --user www-data … php occ`, recommends custom volumes "if possible read-only", and its entrypoint
+model is the opposite of ours (it writes the tree into `/var/www/html` at every start). Asked for immutable files
+(nextcloud/docker #381, 2018: mount only `config`, `custom_apps`, `themes`, `data`), the maintainers answered that
+the image targets small setups and larger ones should build a derived image with their own entrypoint; asked for a
+read-only root filesystem (nextcloud/helm #532, 2024), a collaborator answered that the writable persistent
+directories are "just how nextcloud works", the issue is open and nothing was implemented. So the model here follows
+upstream's advice (a derived image, upstream's own code does the writes, as www-data, through a separate run of the
+same image), but is not described by upstream; the upgrade step is exactly upstream's documented one for a read-only
+config ("make it writable again for the update"), done by the `admin` service without ever editing the flag.
+Sources: `config/config.sample.php` of nextcloud/server; `docs.nextcloud.com/server/latest/admin_manual/installation/
+harden_server.html`; `github.com/nextcloud/docker` README, issues #381; `github.com/nextcloud/helm` issue #532.
+
 ## Status
 
 2026-11-05: implemented (`deploy/nextcloud/jump/`, README there) and rehearsed once on the test deployment with
@@ -143,3 +163,6 @@ desktop client that synced before the jump; a production-like volume of data; th
 * Target: 35.0.2 (what the tests ran on) or 35.0.3 (due 2026-11-12)? The hop list makes it a parameter.
 * Production PostgreSQL version and the downtime window (2.2).
 * Test data for the rehearsal: which share types are in use in production (2.2: query `oc_share` read-only).
+* `occ db:schema:check -v` after the jump: on the rehearsed database `occ upgrade` (2026-11-05) reports
+  `oc_share_external.id` differing in autoincrement and an unexpected index `text_steps_doc_id_id_index`; the
+  upgrade completes anyway. To add to the check phase and to look at before production.
