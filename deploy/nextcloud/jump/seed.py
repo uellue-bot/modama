@@ -209,6 +209,9 @@ def seed(manifest):
 
 def observe(shares):
     """What the receivers get: listings and contents, the link shares through their tokens."""
+    # a re-imported external storage (applyconfig.py after the jump) has an empty cache
+    # until it is scanned; listings of depth infinity are partial before that
+    occ("files:scan", "--path", f"/{USERS['alice']}/files/ER-C-Data/adhoc/seed-alice")
     seen = {
         "alice home": listing("alice", "seed/"),
         "alice storage": listing("alice", "ER-C-Data/adhoc/seed-alice/"),
