@@ -52,14 +52,17 @@ def compose(*args, check=True, input=None):
 
 
 def occ(*args):
-    # the tree is at /var/www/html, or at /usr/src/nextcloud in the read-only image
+    # the tree is at /var/www/html, or at /usr/src/nextcloud in the read-only image; as
+    # www-data with the container's environment (sudo would drop NC_config_is_read_only)
     script = (
         'for o in /usr/src/nextcloud/occ /var/www/html/occ; do [ -f "$o" ] && '
-        'exec sudo -u www-data php -d memory_limit=-1 "$o" "$@"; done; exit 1'
+        'exec php -d memory_limit=-1 "$o" "$@"; done; exit 1'
     )
     return compose(
         "exec",
         "-T",
+        "-u",
+        "www-data",
         "nextcloud",
         "sh",
         "-c",

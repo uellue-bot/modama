@@ -64,14 +64,15 @@ Not yet a phase of `jump.py`; by hand on the test deployment (what the spike did
 `docs/plans/nextcloud-jump.md`):
 
 ```bash
-docker compose exec -T nextcloud sudo -u www-data php /var/www/html/occ config:system:delete apps_paths
 docker compose stop nextcloud
-docker run --rm -v "$PWD/testfolder:/t" --entrypoint sh iffregistry.fz-juelich.de/weber/data-management-system/nextcloud:35 \
-    -c 'cp -a /t/nextcloud-html/config /t/nextcloud-config'      # config out of the html volume, ownership kept
+nextcloud/jump/readonly-config.sh        # config.php alone, sanitised, out of the html volume
 docker build -f nextcloud/Dockerfile.35-readonly -t iffregistry.fz-juelich.de/weber/data-management-system/nextcloud:35-readonly nextcloud
-docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.readonly.yml up -d nextcloud
+RO="docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.readonly.yml"
+$RO up -d nextcloud
+$RO --profile admin run --rm admin occ status            # writes, upgrades, applyconfig: the admin service
 ```
 
-`apps_paths` in `config.php` names `/var/www/html/...` from the 23 install and has to go (the
-image's `apps.config.php` gives the paths relative to the tree). The html volume is not
-used afterwards; keep it until the switch is accepted.
+The served container cannot write its configuration (mounted read-only, told so through
+`NC_config_is_read_only`); `readonly-config.sh` rewrites `apps_paths` for the baked tree
+and leaves the 23 install's `*.config.php` snippets behind in `nextcloud-config.previous`.
+The html volume is not used afterwards; keep it until the switch is accepted.

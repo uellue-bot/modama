@@ -105,18 +105,31 @@ the data directory, `custom_apps` (empty tmpfs) and tmpfs scratch. Baked at buil
 `redis-session.ini`, `a2disconf remoteip`. The start script replaces the entrypoint's volume job, which this model
 removes: `occ upgrade` (a no-op unless a new image meets an older database), maintenance mode off, Apache.
 
-Verified: `runtest.sh` 44/44, the seeded shares 8/8, `applyconfig.py` through (it skips `update:htaccess` there),
-the real-back-end probe identical to the read-write 35 deployment; from inside, the tree, `apps` and `/etc` are
-read-only for www-data. The upgrade path: an image with the patch revision bumped, recreated, brought the database
-to 35.0.2.2.2 at start, checks green; going back to the lower image is refused by Nextcloud itself ("downgrading is
-not supported", the container loops): revisions only go up, a rollback restores the database too. The stricter
-variant, `config` mounted read-only as well: Nextcloud refuses to start unless `config_is_read_only` is set; with it
-set, everything a user does works (44/44, shares) and every `occ` write is refused, including unsetting the option
-(edit `config.php` directly). So the choice for production: config writable (the model above; upgrades and
-`applyconfig.py` work in the running container) or `config_is_read_only` with writes done by a one-off container
-that mounts config writable. Left: the carve-out of `config` as a phase of `jump.py`; mirroring; `applyconfig.py`
-sets the Redis values into `config.php` so that the image's `redis.config.php` and its environment variables are
-not needed (today the variables are kept).
+**The strict model, which is the one the concern of #213 requires** (the test deployment runs it since
+2026-11-05): `config/config.php` and every `*.config.php` beside it are PHP that Nextcloud executes on every
+request, so a writable config directory would let a compromised container plant code that survives a recreate.
+Therefore the served container gets the config directory mounted read-only and is told so through the environment
+(`NC_config_is_read_only=true`; Nextcloud reads `NC_<key>` overrides, so the option is not written into the file),
+the directory is sanitised at the switch to the one file that must exist, `config.php`, rebuilt from its known keys
+by `nextcloud/jump/readonly-config.sh` (the ten snippets copied by the 23 install carry nothing that is not in
+`config.php` by now; `apps_paths` is rewritten for the baked tree with `custom_apps` not writable), Apache denies
+`config/` by its own configuration, and the start script writes nothing: it refuses to start if the database needs
+the upgrade or maintenance mode is on. Every write to the configuration or the schema is done by the **`admin`
+service** of `docker-compose.readonly.yml` (profile `admin`: the same image, config writable, no flag, run on
+purpose and gone afterwards): `admin occ upgrade`, `admin python3 /applyconfig.py`, `admin occ config:system:set`.
+What stays writable in the served container: the data directory (user files, served only through Nextcloud, never
+as code), `/tmp` and `/run` (tmpfs, per container), the empty `/var/www/html` tmpfs.
+
+Verified on the strict model: `runtest.sh` 44/44, the seeded shares 8/8, the real-back-end probe identical to the
+read-write 35 deployment; from inside as www-data the tree, `apps`, `custom_apps`, `config` and `/etc` are
+read-only and an `occ` write is refused ("Config is set to be read-only"); `config/config.php` is 404 over the
+web; `admin` writes and `applyconfig.py` work. The upgrade path (verified on the writable variant, the same code):
+an image with the patch revision bumped, `admin occ upgrade`, recreate; going back to a lower image is refused by
+Nextcloud itself ("downgrading is not supported"): revisions only go up, a rollback restores the database too. A
+lesson for every script that calls `occ` in the served container: `sudo` scrubs the environment and with it the
+flag, so `occ` runs as www-data through `docker compose exec -u www-data` instead. Left: the carve-out and
+sanitising as a phase of `jump.py`; mirroring; the `*.config.php` of the image that read `REDIS_HOST` etc. are not
+needed any more, but the variables are still passed.
 
 ## Status
 

@@ -135,9 +135,11 @@ expectation rows are `version = "*"` where 23 and 35 agree.
 
 ## #213 and a finding about the dav-errors part (2026-11-05, afternoon)
 
-The read-only image works on the test deployment; what it is and what was verified: `docs/plans/nextcloud-jump.md`,
-section "#213". The deployment runs it now (`docker-compose.readonly.yml` on top of the override; `config` in
-`testfolder/nextcloud-config`). Along the way: `applyconfig.py` updates an existing external storage in place
+The read-only image works on the test deployment, in the strict form the concern of #213 requires (config mounted
+read-only, `NC_config_is_read_only` from the environment, the config directory sanitised to `config.php` alone, an
+`admin` service for every write); what it is and what was verified: `docs/plans/nextcloud-jump.md`, section "#213".
+The deployment runs it now (`docker-compose.readonly.yml` on top of the override; `config` in
+`testfolder/nextcloud-config`, the files left behind in `nextcloud-config.previous`, the html volume unused). Along the way: `applyconfig.py` updates an existing external storage in place
 (`files_external:config`/`option`) instead of delete-and-import, which deletes the storage's `oc_storages` row and
 file cache (`StoragesService::removeStorage`); `runtest.sh`, `seed.py` and `probe.py` find `occ` in either tree.
 

@@ -99,11 +99,13 @@ except pamela.PAMError as e:
 " "$1" "$2"
 }
 
-# occ in the container: the tree is at /var/www/html (the official image's volume) or
-# served read-only from /usr/src/nextcloud (nextcloud/Dockerfile.35-readonly)
+# occ in the container, as www-data with the container's environment (sudo would drop
+# NC_config_is_read_only of the read-only deployment): the tree is at /var/www/html (the
+# official image's volume) or served read-only from /usr/src/nextcloud
+# (nextcloud/Dockerfile.35-readonly)
 occ() {
-    dc exec -T nextcloud sh -c 'for o in /usr/src/nextcloud/occ /var/www/html/occ; do
-        [ -f "$o" ] && exec sudo -u www-data php -d memory_limit=-1 "$o" "$@"; done; exit 1' -- "$@"
+    dc exec -T -u www-data nextcloud sh -c 'for o in /usr/src/nextcloud/occ /var/www/html/occ; do
+        [ -f "$o" ] && exec php -d memory_limit=-1 "$o" "$@"; done; exit 1' -- "$@"
 }
 
 # Nextcloud user name (the directory's entryUUID) for a display name

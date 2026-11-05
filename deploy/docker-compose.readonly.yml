@@ -1,50 +1,68 @@
-# The Nextcloud service as in #213: the tree read-only in the image, only config, data and
-# scratch writable. For the test deployment, on top of the override:
+# The Nextcloud service as in #213: the served container executes nothing it can write.
+# The tree is read-only in the image, config is mounted read-only and Nextcloud is told so
+# (NC_config_is_read_only, read from the environment), writable are only the data
+# directory and tmpfs scratch. Every write to the configuration or the database schema is
+# done by the `admin` service: the same image with config writable, run on purpose:
 #
 #   docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.readonly.yml up -d nextcloud
+#   docker compose ... --profile admin run --rm admin occ upgrade
+#   docker compose ... --profile admin run --rm admin python3 /applyconfig.py
 #
-# Needs the config directory carved out of the html volume (see docs/plans/nextcloud-jump.md)
-# and the image of nextcloud/Dockerfile.35-readonly.
+# Needs the sanitised config directory (nextcloud/jump/readonly-config.sh) and the image of
+# nextcloud/Dockerfile.35-readonly. Design: docs/plans/nextcloud-jump.md, "#213".
+x-nextcloud-readonly: &nextcloud-readonly
+  image: iffregistry.fz-juelich.de/weber/data-management-system/nextcloud:35-readonly
+  build:
+    context: ./nextcloud
+    dockerfile: Dockerfile.35-readonly
+  read_only: true
+  tmpfs:
+    - /tmp:size=1g
+    - /run
+    - /var/www/html                      # the base image's volume, unused and empty
+
+x-nextcloud-env: &nextcloud-env
+  POSTGRES_HOST: "db"
+  POSTGRES_DB: "nextcloud"
+  POSTGRES_USER: "postgres"
+  POSTGRES_PASSWORD: "password"
+  REDIS_HOST: "redis"
+  REDIS_HOST_PASSWORD: "redis"
+  NEXTCLOUD_DATA_DIR: "/var/local/nextclouddata"
+
 services:
   nextcloud:
-    image: iffregistry.fz-juelich.de/weber/data-management-system/nextcloud:35-readonly
-    build:
-      context: ./nextcloud
-      dockerfile: Dockerfile.35-readonly
-    read_only: true
-    tmpfs:
-      - /tmp:size=1g
-      - /run
-      - /var/www/html                      # the base image's volume, unused and empty
-      - /usr/src/nextcloud/custom_apps     # the writable apps path, empty at every start
+    <<: *nextcloud-readonly
     environment: !override
-      POSTGRES_HOST: "db"
-      POSTGRES_DB: "nextcloud"
-      POSTGRES_USER: "postgres"
-      POSTGRES_PASSWORD: "password"
-      REDIS_HOST: "redis"                  # read by config/redis.config.php
-      REDIS_HOST_PASSWORD: "redis"
-      NEXTCLOUD_DATA_DIR: "/var/local/nextclouddata"
+      <<: *nextcloud-env
+      NC_config_is_read_only: "true"
     volumes: !override
-      - type: bind
-        source: "../branding/favicon.jpg"
-        target: "/favicon.jpg"
-        read_only: true
-      - type: bind
-        source: "../branding/Icon-Nextcloud.svg"
-        target: "/Icon-Nextcloud.svg"
-        read_only: true
+      - "${NEXTCLOUD_CONFIG:-./testfolder/nextcloud-config}:/usr/src/nextcloud/config:ro"
+      - "./testfolder/nextcloud-data:/var/local/nextclouddata"
+      - "../branding/favicon.jpg:/favicon.jpg:ro"
+      - "../branding/Icon-Nextcloud.svg:/Icon-Nextcloud.svg:ro"
+      - "./testconf/nextcloud-site-config.json:/nextcloud-site-config.json:ro"
+      - "${MODAMA_SECRETS_DIR:-./testconf/secrets}/nextcloud-config-secret.json:/nextcloud-config-secret.json:ro"
+      - "${MODAMA_SECRETS_DIR:-./testconf/secrets}/externalstorage_pw:/externalstorage_pw:ro"
+
+  # The administration container: config writable, started on purpose, gone afterwards
+  admin:
+    <<: *nextcloud-readonly
+    profiles: ["admin"]
+    restart: "no"
+    working_dir: /usr/src/nextcloud
+    # `admin occ ...` runs occ as www-data; anything else runs as given
+    entrypoint: ["/bin/sh", "-c", "case \"$$1\" in occ) shift; exec sudo -u www-data php -d memory_limit=-1 occ \"$$@\";; *) exec \"$$@\";; esac", "--"]
+    environment: !override
+      <<: *nextcloud-env
+    volumes: !override
       - "${NEXTCLOUD_CONFIG:-./testfolder/nextcloud-config}:/usr/src/nextcloud/config"
       - "./testfolder/nextcloud-data:/var/local/nextclouddata"
-      - type: bind
-        source: "./testconf/nextcloud-site-config.json"
-        target: "/nextcloud-site-config.json"
-        read_only: true
-      - type: bind
-        source: "${MODAMA_SECRETS_DIR:-./testconf/secrets}/nextcloud-config-secret.json"
-        target: "/nextcloud-config-secret.json"
-        read_only: true
-      - type: bind
-        source: "${MODAMA_SECRETS_DIR:-./testconf/secrets}/externalstorage_pw"
-        target: "/externalstorage_pw"
-        read_only: true
+      - "../branding/favicon.jpg:/favicon.jpg:ro"
+      - "../branding/Icon-Nextcloud.svg:/Icon-Nextcloud.svg:ro"
+      - "./testconf/nextcloud-site-config.json:/nextcloud-site-config.json:ro"
+      - "${MODAMA_SECRETS_DIR:-./testconf/secrets}/nextcloud-config-secret.json:/nextcloud-config-secret.json:ro"
+      - "${MODAMA_SECRETS_DIR:-./testconf/secrets}/externalstorage_pw:/externalstorage_pw:ro"
+    depends_on:
+      - db
+      - redis

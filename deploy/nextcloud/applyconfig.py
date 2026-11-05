@@ -147,6 +147,10 @@ if __name__ == "__main__":
 
     # OPcache keeps config.php for 60 s: reload Apache so that the changes are live at
     # once. apachectl exists in every official image; `service apache2` does not in 35's.
-    subprocess.run(
-        ("apachectl", "-k", "graceful"), capture_output=True, check=True, text=True
-    )
+    # In the admin container of the read-only deployment no Apache runs: nothing to reload.
+    if os.path.exists("/run/apache2/apache2.pid"):
+        subprocess.run(
+            ("apachectl", "-k", "graceful"), capture_output=True, check=True, text=True
+        )
+    else:
+        print("no Apache in this container, nothing to reload")

@@ -21,7 +21,7 @@ ARG REDIS_HOST_PASSWORD=redis
 # Apache serves the baked tree
 RUN set -eu; \
     sed -i 's#DocumentRoot /var/www/html#DocumentRoot /usr/src/nextcloud#' /etc/apache2/sites-available/000-default.conf; \
-    printf '<Directory /usr/src/nextcloud/>\n\tOptions FollowSymLinks\n\tAllowOverride All\n\tRequire all granted\n</Directory>\n' > /etc/apache2/conf-available/nextcloud-tree.conf; \
+    printf '<Directory /usr/src/nextcloud/>\n\tOptions FollowSymLinks\n\tAllowOverride All\n\tRequire all granted\n</Directory>\n<Directory /usr/src/nextcloud/config/>\n\tRequire all denied\n</Directory>\n' > /etc/apache2/conf-available/nextcloud-tree.conf; \
     a2enconf nextcloud-tree > /dev/null; \
     a2disconf remoteip > /dev/null
 
