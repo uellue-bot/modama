@@ -175,10 +175,15 @@ docker ps -aq --filter name=nctest- | xargs -r docker rm -f; docker volume ls -q
 `GITLAB_TOKEN` has to be set in the new session for the tracker API. Pre-commit reformats files on the first commit
 attempt: `git add` again and commit again. Do not run more than about four stacks at once on 8 CPUs.
 
-The submodule `deploy/wsgidav` (fork of WSGIDAV, `iffgit.fz-juelich.de/clausen/wsgidav`, branch `suid`) had a
-relative `gitdir` in its `.git` file that resolves to nothing from this worktree; it was replaced by the absolute path
-`/home/weber/src/data-management-system/.git/worktrees/data-management-system-devvm/modules/wsgidav-updated`, after
-which git works there. The sendfile fix is on the branch `sendfile-read-check` of the fork (remote `weber`,
+This worktree's metadata lives in the host's repository (`/home/weber/src/data-management-system/.git/worktrees/
+data-management-system-devvm`, a virtiofs share), while its directory is a share the host cannot see: on 2026-11-05 a
+prune on the host side deleted that metadata (and the submodule's git dir under it) in the middle of the work. It was
+rebuilt by hand (`HEAD`, `commondir`, `gitdir`, plus a `locked` file, which makes `git worktree prune` skip it; the
+host's `git worktree list` shows it as locked) and the index rebuilt with `git reset`; nothing was lost, the branch ref
+and the objects are in the shared store and the working tree is on the share. If it happens again: the same repair.
+The submodule `deploy/wsgidav` (fork of WSGIDAV, `iffgit.fz-juelich.de/clausen/wsgidav`, branch `suid`) got its git
+dir recreated by cloning the fork into `<metadata>/modules/wsgidav-updated` with `core.worktree` set, its `.git` file
+pointing there absolutely (the original relative path resolved to nothing from this worktree). The sendfile fix is on the branch `sendfile-read-check` of the fork (remote `weber`,
 `iffgit.fz-juelich.de/weber/wsgidav`) as two commits for a short MR against `clausen/wsgidav` branch `suid`:
 d141976 (tests: setuid monkeypatch in the right module) and c1ed4bf (the fix and its test). The super-repo points at
 c1ed4bf, which `.gitmodules` (clausen's URL) cannot fetch until the MR is merged. The fork's tests: a venv with
