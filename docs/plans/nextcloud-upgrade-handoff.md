@@ -133,6 +133,31 @@ as expected, no harness error: 35.0.2 patched 77 passed + 7 known defects (refus
 revision 10 twice), stock 50 + 34 reproductions; 23.0.3 patched 81 + 5, stock 47 + 39. The `parts`/`patched`
 expectation rows are `version = "*"` where 23 and 35 agree.
 
+## #213 and a finding about the dav-errors part (2026-11-05, afternoon)
+
+The read-only image works on the test deployment; what it is and what was verified: `docs/plans/nextcloud-jump.md`,
+section "#213". The deployment runs it now (`docker-compose.readonly.yml` on top of the override; `config` in
+`testfolder/nextcloud-config`). Along the way: `applyconfig.py` updates an existing external storage in place
+(`files_external:config`/`option`) instead of delete-and-import, which deletes the storage's `oc_storages` row and
+file cache (`StoragesService::removeStorage`); `runtest.sh`, `seed.py` and `probe.py` find `occ` in either tree.
+
+**The finding, with evidence (`seed.py verify` and the file cache before and after):** while the back-end is down
+(gunicorn stopped, nginx answers 502), the patched Nextcloud goes one of two ways, depending on the first request:
+(a) a request that runs the root check (`DAV::hasUpdated`, "root is gone", present in 23 and 35) raises
+`StorageNotAvailableException`: the storage is marked unavailable for `Availability::RECHECK_TTL_SEC` = 600 s,
+every user gets 503 for ten minutes after the back-end is back, the cache is untouched; (b) a change or a listing
+first: the part's 502 branch makes `propfind()` return false, the storage stays "available", the user gets 404
+(409 for MKCOL), and Nextcloud's scanner **deletes the cache entries it can no longer find, cascading from the
+folder**: the storage's whole cache was rebuilt with new file ids, and every share into the storage dangled (the
+"3 of 8" after the first rehearsal was this, not a lazy scan). Stock always goes way (a). The stub tests of P2 did
+not see it because they script single methods and paths, never a total outage (the root check keeps succeeding).
+Proposal for the principal: the 502 branch should keep stock's exception (safe: 503, no cache change) and the part
+should instead shorten the recheck delay, which is hard-coded (only the authentication case has
+`external_storage.auth_availability_delay`), so that the storage is back within seconds; and the suite gets a test
+"a total outage must not make Nextcloud forget the files or the shares" (expected to fail on today's part) plus
+"after the outage the storage is back within seconds" (expected to fail on stock, 600 s). Production on 23 patched
+has the same code paths; not reproduced there yet.
+
 ## Upstream's test suite on the patched 35 tree (2026-11-05)
 
 `deploy/nextcloud/tests/upstream/` (README there): an image of our 35 base plus the `nextcloud/server` tree at

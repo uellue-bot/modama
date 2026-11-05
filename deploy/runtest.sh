@@ -99,10 +99,16 @@ except pamela.PAMError as e:
 " "$1" "$2"
 }
 
+# occ in the container: the tree is at /var/www/html (the official image's volume) or
+# served read-only from /usr/src/nextcloud (nextcloud/Dockerfile.35-readonly)
+occ() {
+    dc exec -T nextcloud sh -c 'for o in /usr/src/nextcloud/occ /var/www/html/occ; do
+        [ -f "$o" ] && exec sudo -u www-data php -d memory_limit=-1 "$o" "$@"; done; exit 1' -- "$@"
+}
+
 # Nextcloud user name (the directory's entryUUID) for a display name
 nextcloud_user() {
-    dc exec -T nextcloud sudo -u www-data php -d memory_limit=-1 /var/www/html/occ user:list 2> /dev/null \
-        | sed -n "s/^ *- \([^:]*\): $1\$/\1/p" | head -n 1 | tr -d '\r'
+    occ user:list 2> /dev/null | sed -n "s/^ *- \([^:]*\): $1\$/\1/p" | head -n 1 | tr -d '\r'
 }
 
 dav() {  # user password path -> output of PROPFIND, status last

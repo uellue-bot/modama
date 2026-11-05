@@ -1,0 +1,50 @@
+# The Nextcloud service as in #213: the tree read-only in the image, only config, data and
+# scratch writable. For the test deployment, on top of the override:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.readonly.yml up -d nextcloud
+#
+# Needs the config directory carved out of the html volume (see docs/plans/nextcloud-jump.md)
+# and the image of nextcloud/Dockerfile.35-readonly.
+services:
+  nextcloud:
+    image: iffregistry.fz-juelich.de/weber/data-management-system/nextcloud:35-readonly
+    build:
+      context: ./nextcloud
+      dockerfile: Dockerfile.35-readonly
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g
+      - /run
+      - /var/www/html                      # the base image's volume, unused and empty
+      - /usr/src/nextcloud/custom_apps     # the writable apps path, empty at every start
+    environment: !override
+      POSTGRES_HOST: "db"
+      POSTGRES_DB: "nextcloud"
+      POSTGRES_USER: "postgres"
+      POSTGRES_PASSWORD: "password"
+      REDIS_HOST: "redis"                  # read by config/redis.config.php
+      REDIS_HOST_PASSWORD: "redis"
+      NEXTCLOUD_DATA_DIR: "/var/local/nextclouddata"
+    volumes: !override
+      - type: bind
+        source: "../branding/favicon.jpg"
+        target: "/favicon.jpg"
+        read_only: true
+      - type: bind
+        source: "../branding/Icon-Nextcloud.svg"
+        target: "/Icon-Nextcloud.svg"
+        read_only: true
+      - "${NEXTCLOUD_CONFIG:-./testfolder/nextcloud-config}:/usr/src/nextcloud/config"
+      - "./testfolder/nextcloud-data:/var/local/nextclouddata"
+      - type: bind
+        source: "./testconf/nextcloud-site-config.json"
+        target: "/nextcloud-site-config.json"
+        read_only: true
+      - type: bind
+        source: "${MODAMA_SECRETS_DIR:-./testconf/secrets}/nextcloud-config-secret.json"
+        target: "/nextcloud-config-secret.json"
+        read_only: true
+      - type: bind
+        source: "${MODAMA_SECRETS_DIR:-./testconf/secrets}/externalstorage_pw"
+        target: "/externalstorage_pw"
+        read_only: true

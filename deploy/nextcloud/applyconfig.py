@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
 
 import json
+import os
 import subprocess
 
-OCC = ("sudo", "-u", "www-data", "php", "-d", "memory_limit=-1", "/var/www/html/occ")
+# The tree is at /var/www/html (the volume of the official image) or, in the read-only
+# image of Dockerfile.35-readonly, served from /usr/src/nextcloud with config mounted there
+TREE = (
+    "/usr/src/nextcloud"
+    if os.path.exists("/usr/src/nextcloud/config/config.php")
+    else "/var/www/html"
+)
+OCC = ("sudo", "-u", "www-data", "php", "-d", "memory_limit=-1", f"{TREE}/occ")
 
 
 def occ(*args, occ_quiet=False, **kwargs):
@@ -72,20 +80,54 @@ if __name__ == "__main__":
     with open("/nextcloud-config-secret.json", "r", encoding="UTF-8") as f:
         occ("config:import", stdin=f)
 
-    # Apply URL rewrite for subfolder
-    occ("maintenance:update:htaccess")
+    # Apply URL rewrite for subfolder; in the read-only image .htaccess is generated at
+    # build time (Dockerfile.35-readonly) and the tree cannot be written
+    if TREE == "/var/www/html":
+        occ("maintenance:update:htaccess")
 
-    externals_output = occ("files_external:list", "--output=json")
-    externals = json.loads(externals_output.stdout)
+    # The external storage: the one of /externalstorage.json. An existing mount of the
+    # same mount point, backend and mechanism is updated in place; deleting and importing
+    # it would delete its oc_storages row and file cache with it (files_external's
+    # StoragesService::removeStorage), and every share of its content would dangle.
+    with open("/externalstorage.json", "r", encoding="UTF-8") as f:
+        wanted = json.load(f)
+    if len(wanted) != 1:
+        raise RuntimeError(
+            "Number of external storages in /externalstorage.json is not 1!"
+        )
+    wanted = wanted[0]
 
+    externals = json.loads(occ("files_external:list", "--output=json").stdout)
+    same = [
+        e
+        for e in externals
+        if e["mount_point"] == wanted["mount_point"]
+        and e["storage"] == wanted["storage"]
+        and e["authentication_type"] == wanted["authentication_type"]
+    ]
     for external in externals:
-        occ("files_external:delete", "--yes", str(external["mount_id"]))
+        if external not in same[:1]:
+            occ("files_external:delete", "--yes", str(external["mount_id"]))
+    if same:
+        mount_id = str(same[0]["mount_id"])
+        for key, value in wanted["configuration"].items():
+            occ(
+                "files_external:config",
+                mount_id,
+                key,
+                json.dumps(value) if isinstance(value, bool) else str(value),
+            )
+        for key, value in wanted["options"].items():
+            occ(
+                "files_external:option",
+                mount_id,
+                key,
+                json.dumps(value) if isinstance(value, bool) else str(value),
+            )
+    else:
+        occ("files_external:import", "/externalstorage.json")
 
-    occ("files_external:import", "/externalstorage.json")
-
-    externals_output = occ("files_external:list", "--output=json")
-    externals = json.loads(externals_output.stdout)
-
+    externals = json.loads(occ("files_external:list", "--output=json").stdout)
     if len(externals) != 1:
         raise RuntimeError("Number of external storages is not 1!")
 

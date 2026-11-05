@@ -52,17 +52,19 @@ def compose(*args, check=True, input=None):
 
 
 def occ(*args):
+    # the tree is at /var/www/html, or at /usr/src/nextcloud in the read-only image
+    script = (
+        'for o in /usr/src/nextcloud/occ /var/www/html/occ; do [ -f "$o" ] && '
+        'exec sudo -u www-data php -d memory_limit=-1 "$o" "$@"; done; exit 1'
+    )
     return compose(
         "exec",
         "-T",
         "nextcloud",
-        "sudo",
-        "-u",
-        "www-data",
-        "php",
-        "-d",
-        "memory_limit=-1",
-        "/var/www/html/occ",
+        "sh",
+        "-c",
+        script,
+        "--",
         *args,
     ).stdout
 
