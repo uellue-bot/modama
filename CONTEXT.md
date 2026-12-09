@@ -1,8 +1,8 @@
 # Modama
 
 Modama is a data management system for research labs whose data comes from shared
-instruments: it organizes data in projects and sessions, and gets data from the instruments
-into them while they are being used.
+instruments: it organizes data in projects and sessions, gets data from the instruments
+into them while they are being used, and makes it findable through a search.
 
 ## Language
 
@@ -22,13 +22,13 @@ The user responsible for a project, and the only one who can change its members.
 **Member**:
 A user who has access to a project's data and can seal its sessions. Members can add files
 and folders anywhere in the project folder except in sealed raw folders, but can only change
-or remove what they added themselves.
+or remove what they added themselves. Not to be confused with a member file of a dataset.
 
 **Session**:
 The data kept together in one session folder of a project: its raw data, anything derived
 from it, and its description. A session is meant to hold one stretch of work at one resource,
 usually no longer than a day, but nothing enforces that.
-_Avoid_: Dataset
+_Avoid_: Dataset (for a session)
 
 **Session folder**:
 A folder directly inside a project folder that contains a raw folder, however it was created.
@@ -68,7 +68,8 @@ In text for users, it also stands for the resource it belongs to.
 **Resource**:
 One or more instruments together with the instrument computers that belong to them: the unit
 at which ingest shares are available. The term for code, APIs and administration; text for
-users says "instrument" or the resource's name.
+users says "instrument" or the resource's name. Not the "resource" a record describes in
+OAI-PMH or DataCite: in the search, that is a dataset.
 _Avoid_: Microscope, device
 
 **Instrument computer**:
@@ -81,7 +82,7 @@ _Avoid_: Instrument PC, PC, producer, data generating system, client
 
 **Ingest**:
 Getting data from the instrument computers into a session folder. Users upload data into an
-ingest share; ingest is the whole process.
+ingest share; ingest is the whole process. Not harvesting, which EOSC calls metadata ingestion.
 _Avoid_: Import, upload (as the name of the process)
 
 **Ingest share**:
@@ -108,7 +109,7 @@ _Avoid_: Detaching, closing (for what happens to the other user's ingest shares)
 
 **Agent**:
 The background program on an instrument computer that mounts the ingest shares of its resource
-and lets users create them.
+and lets users create them. Not the language model that answers in AI Mode.
 _Avoid_: Client, ingest client, daemon
 
 **Enrolled agent**:
@@ -138,3 +139,121 @@ _Avoid_: Session (that word means a modama session)
 The local network of a resource. Anyone who can reach it can take part in the resource's
 ingest.
 _Avoid_: Security domain (except when discussing trust)
+
+### Making data findable
+
+A dataset stays where it is; what travels to the search is its record, under a new name at
+each step: record, harvest event, warehouse record, warehouse index document, hit.
+
+**Data tree**:
+Modama's storage as the file system crawler reads it: all project folders under one root.
+_Avoid_: File tree, data file tree, file system (for the data)
+
+**File system crawler**:
+The Modama service that reads the data tree and publishes a record for every dataset, for
+harvesters to collect.
+_Avoid_: Crawler (alone: EOSC's harvester calls itself that too), indexer
+
+**File system crawl**:
+One pass of the file system crawler over the data tree, which brings the records up to date.
+A **subtree crawl** covers one folder and everything below it.
+_Avoid_: Scan, harvest
+
+**File system walk**:
+The first step of a file system crawl: listing the data tree and recognizing its datasets.
+_Avoid_: Crawl (for this step)
+
+**Dataset**:
+Files that belong together and get one record, such as a single file, a detector's header
+with its raw data file, or a Zarr store. A session folder usually holds many.
+_Avoid_: Item, resource, entry; session (for a dataset)
+
+**Member file**:
+A file that belongs to a dataset.
+_Avoid_: Member (that is a member of a project)
+
+**Anchor**:
+The member file whose path identifies its dataset: the one a user would open.
+
+**Collection**:
+A dataset that groups other datasets, which stay datasets of their own.
+
+**Format collection**:
+A package that teaches the file system crawler a family of file formats: how to recognize
+their datasets and what metadata to extract from them.
+_Avoid_: Collection (for a package of formats)
+
+**Record**:
+The metadata about one dataset, with an identifier and a datestamp, as the file system
+crawler publishes it.
+_Avoid_: Item, entry, document
+
+**Datestamp**:
+When a record last changed, so that a harvester can fetch only what changed.
+_Avoid_: Modification time (that is a file's)
+
+**Endpoint**:
+An address the warehouse harvests records from; the file system crawler's is Modama's.
+_Avoid_: Repository
+
+**Harvester**:
+The EOSC program that fetches records from endpoints into the warehouse.
+_Avoid_: Crawler, metadata crawler
+
+**Harvest**:
+Fetching an endpoint's records into the warehouse, kept as a **harvest run**. An
+**incremental harvest** fetches only the records that changed since the last one.
+_Avoid_: Crawl, ingest, import, sync
+
+**Harvest event**:
+One record as a harvest run fetched it.
+_Avoid_: Harvested record, raw record
+
+**Metadata warehouse**:
+The EOSC system that harvests endpoints, keeps their records and makes them searchable;
+**warehouse** for short.
+_Avoid_: Pipeline, backend
+
+**Warehouse record**:
+A record as the warehouse keeps it, converted to DataCite.
+_Avoid_: Record (alone, on the warehouse's side)
+
+**Warehouse indexing**:
+Making the harvest events of one harvest run searchable: converting each into a warehouse
+record (its **transformation**) and adding it to the warehouse index.
+_Avoid_: Indexing (alone), transform (for the whole step)
+
+**Warehouse index**:
+What searches run against, filled by warehouse indexing. "The index" only after the full
+name, where nothing else could be meant.
+_Avoid_: Search index, OpenSearch (for the index)
+
+**Warehouse index document**:
+One warehouse record in the warehouse index.
+_Avoid_: Entry, record
+
+**Search API**:
+The EOSC service that answers searches and AI Mode's questions from the warehouse index.
+_Avoid_: Search server, MCP server, backend
+
+**Matchmaker**:
+The web application in which users search and use AI Mode.
+_Avoid_: Frontend, GUI, search UI
+
+**Search**:
+A query whose answer is a list of hits, ranked by keywords and meaning together.
+_Avoid_: Basic search
+
+**Hit**:
+A record in the answer to a search, pointing to its dataset.
+_Avoid_: Result (for one hit), match
+
+**AI Mode**:
+Matchmaker's mode in which a language model searches on the user's behalf and answers in
+text, citing the datasets it found.
+_Avoid_: Chat (except for the search API's interface behind it), agent, assistant, advanced
+search
+
+**Search chain**:
+The steps a dataset's record passes from the data tree to a hit.
+_Avoid_: Pipeline, flow

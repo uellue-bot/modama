@@ -26,7 +26,13 @@ export interface ApiRequest {
 export interface ApiReply {
     /** Defaults to 200. Use 204 for a bodiless success (the body is then ignored). */
     status?: number
-    body: unknown
+    /** Sent as JSON. */
+    body?: unknown
+    /**
+     * Sent as it is instead of `body`: lines of JSON, for example, or a stream that
+     * a test feeds piece by piece.
+     */
+    raw?: string | ReadableStream<Uint8Array>
 }
 
 export interface ApiHandler {
@@ -96,6 +102,7 @@ export function installApiMock(handlers: ApiHandler[]): ApiRecorder {
             const status = reply.status ?? 200
             // A 204 may not carry a body; `Response` throws if given one.
             if (status === 204) return new Response(null, {status})
+            if (reply.raw !== undefined) return new Response(reply.raw, {status})
             return new Response(JSON.stringify(reply.body), {
                 status,
                 headers: {'Content-Type': 'application/json'},

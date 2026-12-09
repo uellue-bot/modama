@@ -19,6 +19,14 @@ its own before that.
 
 ## [Unreleased] - The new portal is the default
 
+### Added
+
+- “Search” at the top of every page: ask in your own words for files and data, by
+  person, topic, kind of file, instrument or date. The answer lists what it found,
+  each with a link to its folder in the data browser. While the answer is being
+  written, the first files found show up at once. Example questions get you
+  started.
+
 ### Changed
 
 - The portal now opens at the address of the site itself, without `/new/` after
