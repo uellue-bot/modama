@@ -161,6 +161,24 @@ barrier, X across parts.
   feeds the index is not a requirement. [answered, in bulk as A4] prototype R40 (usable without shell tricks,
   records with their diagnostics).
 
+- **C2** [answered] The oracle's output is JSON Lines, one record per dataset, with a version
+  in the format and a short description of it; it stays readable for people and works well
+  piped into `less`. Command `modama-formats records <path>`, package `modama_formats`,
+  entry-point group `modama.formats`.
+- **C3** [answered] Tika: for now its own server (container) that the core reaches over HTTP;
+  without one, the oracle still works and leaves Tika's part out with a note. Later: a tool that
+  runs fully self-contained, or where the Tika endpoint can be named, with a fallback.
+
+### How the core is built [answered, 2026-12-09]
+
+A port of the prototype, not new code: its parts brought over one by one and trimmed (MIME,
+walk and grouping, the format interface, selection, extraction with time limits, extractor
+identity, the test plugin, the oracle), without OAI-PMH, database or server; new readable
+commits that name the prototype's commit, not its history. The common formats stay in
+`modama-formats` for now, the electron microscopy formats go to `modama-formats-em`; "we
+re-shuffle before the real release". Python 3.14, which stays supported longer. Work goes to
+branches and draft pull requests on the bot's forks; the principal merges upstream.
+
 ### Part D: The index
 
 - **D1** [answered] Incremental: identify changed datasets or metadata and merge only these
