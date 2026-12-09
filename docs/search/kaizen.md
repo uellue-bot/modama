@@ -11,3 +11,13 @@ Started 2026-12-09.
   questioned again when built"). Recorded as `[answered, in bulk]`, a marker the skill does
   not name. Also: the skill's default location `design/` clashes with this repository's
   `DESIGN.md` (the UI design system); used `docs/search/`.
+
+## Deviations from the standing instructions
+
+- 2026-12-09, edits not made with the Edit tool: renames with `sed` and test removal with an
+  AST script while porting to modama-formats; the rewrite of the AI mode loop in
+  `python/search/src/modama_search/agent.py` with an inline Python script; a new
+  `mgmtinterface-ui/src/api/search.ts` written with a shell heredoc; test references
+  switched with `sed`. Each change was reviewed by its tests and, for the AI mode loop, by an
+  agent that did not write it. Lean: the Edit and Write tools from here on, also for larger
+  rewrites.
