@@ -82,7 +82,10 @@ record:
   PaNOSC sustainability sheet, https://zenodo.org/records/7743914); not verified as
   PaN-Finder's code. Unlike us, it searches facility catalogues, not a file tree in place.
   Its application is public at https://github.com/PaN-Finder/pan-finder (read 2026-12-09, last
-  push 2026-07-24; **no licence file**, so ideas only, no code taken): a search API over
+  push 2026-07-24; no licence file in that repository, but the project's deliverables
+  repository, https://github.com/PaN-Finder/deliverables, README "Licensing", declares all its
+  software GPL-3.0 and all content CC BY-SA 4.0; its `frontend/` is MIT from PaNOSC (2020).
+  So: ideas freely, no code into our MIT repositories): a search API over
   PostgreSQL combining vector similarity (pgvector, all-MiniLM-L12-v2), full text and
   structured filters, with units in the database (postgresql-unit), fused by Reciprocal Rank
   Fusion; an LLM parses each query into intention, keywords and filters; FastAPI with SSE
