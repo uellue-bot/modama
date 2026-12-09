@@ -112,7 +112,8 @@ prototype's walk-through `python/crawler/design/walkthroughs/search-user-finds-o
 ## Targets in the sample data tree
 
 The test queries are tried first on the sample data tree of modama-formats
-(`python -m modama_formats_common.sampletree OUT`, version 1), which has nothing private
+(`python -m modama_formats_common.sampletree OUT`, version 2, with modama-formats-em
+installed), which has nothing private
 in it. Its people are made up: Ada Example, Ben Sample, Cleo Test. They are named in
 the files' metadata and folder names; the file system's owner is whoever built the
 tree. Paths are relative to the tree's root.
@@ -124,8 +125,13 @@ tree. Paths are relative to the tree's root.
   `…/images/overview.png`.
 - **E3** (Ada Example): `final-report.docx` (2026-11-30) first, then the decks and the
   PDF; her NumPy and holography data of 2025 further down.
-- **E4, E5, E6**: not in version 1 (electron microscopy files come with
-  modama-formats-em).
+- **E4** ([colleague] = Ben Sample):
+  `/projects/thin-films/ben-sample/2025/dm/cathodoluminescence.dm4` and
+  `…/overview-rgb.dm4`.
+- **E5**: the same two DM4 files; also the DM3 file
+  `/projects/thin-films/cleo-test/2024/stem.dm3` if the answer includes DM3.
+- **E6**: `/adhoc/spectra-300/session-2026-03-02/merlin/scan_1.hdr` with its frames
+  `scan_1.mib`, one dataset.
 - **E7**: `/projects/thin-films/ben-sample/2025/strain-map.npy`, `…/thickness.npy`,
   `/projects/thin-films/cleo-test/2025/fit-result.npy`,
   `/projects/thin-films/ada-example/2025/calibration.npy`, and the scan
