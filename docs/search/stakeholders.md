@@ -3,7 +3,9 @@
 Who uses, runs and develops the search, for walk-throughs and hallway tests. One entry per
 persona; each says where it comes from. Taken over from the prototype's
 `python/crawler/design/stakeholders.md` (branch `crawler`, 2026-11-15) and updated with the
-principal's answers of 2026-12-09. Names of people stay out of this file.
+principal's answers of 2026-12-09; the [record] and [assumed] parts were confirmed by the
+principal in bulk the same day, "for now, subject to change as we go". Names of people stay
+out of this file.
 
 ## Search user
 

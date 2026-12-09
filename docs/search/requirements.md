@@ -11,6 +11,9 @@ Markers per item: [answered] said or confirmed by the principal; [record] taken 
 prototype, not yet confirmed for this project; [assumed] proposed by the author; [unknown]
 listed in 2.2 with what would resolve it; [deferred] listed under open questions with stage
 and owner. "Prototype R25" names a requirement of the prototype's `requirements.md`.
+On 2026-12-09 the principal confirmed every item still marked [record] or [assumed] in bulk:
+"sound good for now, subject to change as we go anyway". The markers are left in place to show
+where an item came from.
 
 Status: **draft, after three rounds of the interview (2026-12-09).** Part F and the
 private-data barrier (H3, H4) are deferred to a sub-story of their own. Not reviewed by a
