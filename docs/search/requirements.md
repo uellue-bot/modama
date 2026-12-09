@@ -1,0 +1,215 @@
+# Demand and requirements: Modama's data search
+
+Author: Claude (coding agent, agent machine `modama`), from the principal's conclusions of
+2026-12-09 and the prototype on branch `crawler`. Principal: @weber. Date: started
+2026-12-09. Interviewed: the principal in person (this document's rounds), and from the record:
+the prototype's `python/crawler/design/requirements.md` (R1–R48, Q8–Q27),
+`requirements-pipeline.md`, `requirements-operations.md` (OP, MA, SU), `stakeholders.md`,
+`examples.md` and the decision log in `architecture.md`, all on branch `crawler` at `b97c2958`.
+
+Markers per item: [answered] said or confirmed by the principal; [record] taken from the
+prototype, not yet confirmed for this project; [assumed] proposed by the author; [unknown]
+listed in 2.2 with what would resolve it; [deferred] listed under open questions with stage
+and owner. "Prototype R25" names a requirement of the prototype's `requirements.md`.
+
+Status: **draft, round 1 of the interview pending.** Not reviewed by a person.
+
+## What changes against the prototype
+
+The principal's conclusions of 2026-12-09 [answered] override these parts of the prototype's
+record:
+
+- **No OAI-PMH, no Dublin Core.** They were there to feed the EOSC warehouse. The schema is
+  ours to choose: an existing one where it serves, otherwise specific, documented, versioned
+  and reusable. (Overrides prototype R17, R25's OAI-PMH part, R32's `oai_dc` part, R39.)
+- **Our own stack instead of crawler + OAI-PMH server + harvester + warehouse + Airflow +
+  OpenSearch.** "Overly complicated"; upstream EOSC Data Commons is moving away from it too.
+  Upstream is MIT: inspiration and pieces, not a fork. "I don't care about implementation
+  details, just that it works robustly, performs well, and is simple as far as that is
+  possible and easy to deploy alongside the rest of modama."
+- **Tika for metadata extraction as far as possible**, "since that is battle proven for the
+  formats it supports"; our own extractors on upstream readers only for formats outside Tika.
+  (Refines the prototype's decision of 2026-11-20: recognition stays ours; Tika now the first
+  choice for extraction, not "at most".)
+- **Separate repositories**: the recognition core `modama-formats`, format collections such as
+  `modama-formats-em`; the requirements stay in this repository for now and are split per
+  repository later.
+- **The search UI is part of the management interface**, a separate search route for now, not
+  a stand-alone page. Matchmaker (MIT) is a quarry.
+- **The search harness is not upstream's**: a different index structure, prompts, additional
+  search tools and facts about the site.
+
+## 1. Demand
+
+### 1.1 Problem and context
+
+- [answered] File search with AI "is very, very nice and useful. We want that, for sure." The
+  prototype showed it on ER-C's real data tree (staging, 2026-11-10 to 15).
+- [answered] EOSC Data Commons' dataset search "is not 100 % transferable" to a file store: it
+  needs a different index structure, harness and prompts, more search tools, and facts about
+  the site (for example which microscopes there are).
+- [answered] The search is good enough to be used "to stalk and monitor people": access
+  barriers and query safeguards are required (part F, a sub-story of its own).
+- [record] The data tree: petabytes, millions of files, overwhelmingly static; a messy research
+  file system where anything can appear (prototype R10, survey of 2026-10-15).
+
+### 1.2 Current solutions
+
+- [record] The prototype on `crawler`: works end to end, but with a stack the principal calls
+  overly complicated (see above).
+- [record] Alternatives surveyed in the prototype (`project-split.md` section 6, on branch
+  `project-split`): NOMAD Oasis (EM parsing and search, but by upload), Diskover and FSCrawler
+  (a file tree indexed in place, without domain formats or multi-file datasets). Nothing
+  found that recognises multi-file datasets in place.
+- [answered] Multi-file dataset recognition "we did pretty well in the prototype … a pretty
+  unique capability".
+- [unknown] How people find data today without the search (folder names, colleagues, the
+  ELN): prototype Q26, not answered then either.
+
+### 1.3 Benefits
+
+- [unknown] No figure yet (time saved, who waits for it). Prototype 1.3 was assumed too.
+
+### 1.4 Users
+
+The personas are in `stakeholders.md`. [record] from the prototype, to confirm: operator,
+maintainer (people and coding agents), search user. [assumed] new: the owner of data in the
+tree, whose files others can find (part F).
+
+## 2. Requirements
+
+Priorities: **must** for the first version that replaces the prototype, **should** soon
+after, **later** kept in mind. IDs by part: A recognition, B extraction, C the oracle, D index,
+E search, F access and safeguards, G management interface, H feedback and the private-data
+barrier, X across parts.
+
+### Part A: Recognition of datasets
+
+- **A1** [answered] Multi-file dataset recognition is our own project, its core in a
+  repository separate from Modama (`modama-formats`).
+- **A2** [answered] We follow XDG MIME (shared-mime-info), with our own extensions and
+  mechanisms where it does not suffice.
+- **A3** [answered] Format recognition and extraction can be spread over several repositories:
+  at least `modama-formats-em` (prototyped); more to come, office formats among them.
+- **A4** [record] The prototype's requirements on recognition hold "so far" [answered, in
+  general]: per-deployment selection and exclusion (R1, R33, R34), separate development of
+  collections (R2, R3), deployment tests (R4), cross-talk detection (R5), anchor independent of
+  order (R6), a live read-write file system (R7), explainability (R9), stray files reported
+  (R22), what recognition sees (R35), severity model (R36), large trees collapsed (R11), time
+  limits on probes (R12), MIME-type strings for dataset types (R25 without OAI-PMH), the search
+  goals (R30, R31: no flooding, no missing). To confirm item by item.
+
+### Part B: Metadata extraction
+
+- **B1** [answered] Tika as far as possible, for the formats it supports.
+- **B2** [answered] Formats outside Tika: our own extractors on upstream file readers, for now.
+  Whether we write our own readers later is open (question for later).
+- **B3** [answered] Inputs may be hostile: "a pretty open file system where we may encounter
+  anything, incl hostile data/files or even users". Upstream readers are of mixed quality and
+  often not hardened, unlike Tika. [record] prototype R23 (a failing reader does not take the
+  run down), R24 (a compromised reader cannot modify data, reach the network or persist).
+- **B4** [answered] The extracted metadata is also useful for the browsing tool of the
+  management interface: it must be available to it (part G).
+- **B5** [record] Re-extraction when the code that produced a result may have changed, derived
+  from the installation (prototype R44), and its visibility (R45).
+
+### Part C: The oracle
+
+- **C1** [answered] A command-line tool that recognises and extracts without an index, for
+  tests and demos: "very nice and useful … We keep that." How it relates to the tool that
+  feeds the index is not a requirement. [record] prototype R40 (usable without shell tricks,
+  records with their diagnostics).
+
+### Part D: The index
+
+- **D1** [answered] Incremental: identify changed datasets or metadata and merge only these
+  into the index, since "the total number of datasets is in the million range and
+  overwhelmingly static".
+- **D2** [answered] Schema: an existing one as far as it serves us; otherwise specific,
+  documented, versioned, reusable.
+- **D3** [answered] Robust, performs well, simple, easy to deploy alongside the rest of Modama.
+- **D4** [record] prototype R42 (schema changes in place), R10 (scale), R43 (CPU budget), R41
+  (fast turn-around for a path, a format, a subtree). To confirm.
+
+### Part E: The search
+
+- **E1** [answered] AI search over files is a must.
+- **E2** [answered] Index structure, harness and prompts, and search tools fit a file store,
+  not a dataset catalogue; the LLM gets facts about the site (instruments, …). [record]
+  prototype SU1, SU2 (R46), SU6 (lists and counts by aggregation), SU7 (the site's vocabulary).
+- **E3** [answered] Embeddings: which model, and whether at all, is decided by how well test
+  queries are served. Grace Hopper can afford expensive models (compute, GPU memory) and
+  large texts into large embeddings, if that improves results.
+- **E4** [answered] "In the end, I want to judge by how well test queries are served." A set
+  of test queries with what counts as a good answer comes first (see 2.1 and `examples.md`).
+
+### Part F: Access and safeguards — placeholder
+
+- **F1** [answered] File access barriers are enforced: "we absolutely need to enforce file
+  access barriers".
+- **F2** [answered] Safeguards on which queries are allowed and what they return, against
+  stalking and monitoring people; "in some cases restricting results to the user themselves
+  and/or to files in projects they are involved with".
+- [deferred] The whole of part F is clarified separately (the principal's sub-story).
+
+### Part G: Management interface
+
+- **G1** [answered] The search integrates with the management web interface
+  (`mgmtinterface-ui`): a separate search route for now; the general GUI overhaul later
+  decides the rest. We take what we like from matchmaker (MIT).
+- **G2** [answered] The extracted metadata is shown in the interface's data browser (B4).
+
+### Part H: Feedback and the private-data barrier
+
+- **H1** [answered] A browsing tool for improving and troubleshooting, "sth in the
+  direction" of the prototype's `modama-chain browse`; in particular: comment on a specific
+  dataset so that it reaches the maintainer (an agent) as a TODO item. "Not set on the
+  implementation, but I'd like that kind of back channel."
+- **H2** [answered] The search has a back channel too: make issues, test cases and fixes out
+  of specific queries.
+- **H3** [answered] Live user data is private and cannot be processed by Anthropic; yet
+  analysing the live deployment was "the single best source" for missing dataset types and
+  misbehaviour. A gateway in between anonymises it; one idea: a local LLM that keeps format
+  and layout but replaces names, contents, dates and specifics in paths and metadata.
+  [deferred] together with F.
+- **H4** [answered] Troubleshooting a deployment by an agent while the private-data barrier
+  holds: possibly an MCP server that lets the agent look around, troubleshoot and apply fixes
+  on a staging deployment without seeing protected information. "It is not super super
+  sensitive info, so an accident is no drama, but wholesale access is not OK." [deferred]
+  together with F.
+- **H5** [answered] Test data: look whether Tika's test files give a better basis; our formats
+  are sometimes arcane. The principal can clear parts of the tree that they control for tests;
+  how to set that up is a separate issue, later.
+
+### 2.1 Use scenarios
+
+[record] from the prototype, to re-walk against the new stack: the operator's morning after
+(P1), the maintainer fixing a failing format (P4), the search user finding their own work
+(P6), a colleague's acquisitions by instrument or kind (P10), "my file is missing" (P11).
+[assumed] new: a maintainer turns a search query into a test case (H2); a data owner checks
+what others can find about them (F).
+
+### 2.2 Demand uncertainties
+
+- [unknown] Which embedding model, if any (E3): resolved by the test queries.
+- [unknown] How far Tika covers our formats (B1): resolved by running Tika over the
+  prototype's fixtures and a cleared part of the tree.
+- [unknown] Where upstream EOSC Data Commons goes (a hybrid search in Postgres on an unmerged
+  branch, 2026-12-09): matters only for what we take from it.
+
+### 2.3 to 2.12
+
+Not yet asked; the prototype's answers (`requirements-pipeline.md`) are the starting point
+for the next rounds.
+
+## Release
+
+Decides: @weber [answered, as principal]. Builds, pays, signs off, owns the data tree: not
+asked yet.
+
+## Open questions
+
+- Part F (access and safeguards) and the private-data barrier (H3, H4): for @weber, a
+  separate sub-story, stage to be set.
+- Own file readers instead of upstream ones (B2): for @weber, later.
+- Setting up a cleared part of the tree for tests (H5): for @weber, "when we get there".
