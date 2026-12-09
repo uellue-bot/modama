@@ -7,15 +7,19 @@ login and only on test data (docs/search/design.md, S7).
 
 from __future__ import annotations
 
+import json
+import logging
 import os
 from datetime import datetime
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.responses import StreamingResponse
 
 from . import query
 
 app = FastAPI(title="Modama search", version="0.0.1")
+log = logging.getLogger("modama_search")
 
 
 def connection():
@@ -90,6 +94,49 @@ def ask(question: str, conn=Depends(connection)):
     }
 
 
+@app.post("/ask/stream")
+def ask_stream(question: str):
+    """AI mode as it happens: one JSON object per line (agent.Agent.events), so that a
+    page can show the first hits and the answer as it is written."""
+    from . import agent
+
+    conn = psycopg.connect(os.environ.get("MODAMA_SEARCH_DB", ""))
+    try:
+        model = agent.Agent.from_environment(conn)
+    except agent.LLMError as e:
+        conn.close()
+        raise HTTPException(502, f"the language model did not answer: {e}") from None
+    except BaseException:
+        conn.close()
+        raise
+
+    # The connection is the stream's own: a dependency's would be closed before the
+    # stream is read
+    def lines():
+        try:
+            for event in model.events(question):
+                if event["type"] == "error":
+                    event["detail"] = (
+                        f"the language model did not answer: {event['detail']}"
+                    )
+                yield json.dumps(event, ensure_ascii=False, default=str) + "\n"
+        except Exception:
+            # The status line has gone out: the page learns of the failure from the
+            # last line. What failed goes to the log only, not to the page.
+            log.exception("AI mode failed while answering")
+            failed = {"type": "error", "detail": "the search failed while answering"}
+            yield json.dumps(failed) + "\n"
+        finally:
+            conn.close()
+
+    # X-Accel-Buffering: nginx passes each line on at once instead of collecting them
+    return StreamingResponse(
+        lines(),
+        media_type="application/x-ndjson",
+        headers={"X-Accel-Buffering": "no", "Cache-Control": "no-cache"},
+    )
+
+
 @app.get("/examples")
 def examples():
     """Example questions for the search page's buttons: the lines of the file MODAMA_SEARCH_EXAMPLES names, none without it."""
@@ -100,5 +147,9 @@ def examples():
         with open(name, encoding="utf-8") as f:
             lines = [line.strip() for line in f]
     except OSError as e:
-        raise HTTPException(500, f"cannot read MODAMA_SEARCH_EXAMPLES: {e.strerror}") from None
-    return {"examples": [line for line in lines if line and not line.startswith("#")][:12]}
+        raise HTTPException(
+            500, f"cannot read MODAMA_SEARCH_EXAMPLES: {e.strerror}"
+        ) from None
+    return {
+        "examples": [line for line in lines if line and not line.startswith("#")][:12]
+    }

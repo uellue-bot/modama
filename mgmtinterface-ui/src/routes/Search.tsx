@@ -2,7 +2,7 @@ import {useEffect, useRef, useState, type FormEvent} from 'react'
 import ReactMarkdown, {type Components} from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {Link, useSearchParams} from 'react-router-dom'
-import {ask, examples, SearchError, type Answer} from '../api/search'
+import {ask, examples, SearchError, type Answer, type AskEvent, type Hit} from '../api/search'
 import {Button} from '../components/ui/Button'
 import {Card} from '../components/ui/Card'
 import {SearchInput} from '../components/ui/SearchInput'
@@ -56,6 +56,40 @@ function useElapsed(since: number | null): number {
     return since === null ? 0 : Math.max(0, Math.floor((now - since) / 1000))
 }
 
+type SearchEvent = Extract<AskEvent, {type: 'search'}>
+
+/** How many of the searches' hits are shown while the answer is being written. */
+const FIRST_HITS = 8
+
+/**
+ * The hits of the searches AI mode has run so far, each dataset once, in the order
+ * found: something to look at, and to open, while the answer is being written.
+ */
+function FirstHits({searches}: {searches: SearchEvent[]}) {
+    const seen = new Map<string, Hit>()
+    for (const s of searches) for (const hit of s.result.hits ?? []) if (!seen.has(hit.path)) seen.set(hit.path, hit)
+    const hits = [...seen.values()].slice(0, FIRST_HITS)
+    if (hits.length === 0) return null
+    return (
+        <section aria-label="First hits" className="mt-4">
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-fg-subtle">First hits</p>
+            <ul className="space-y-1.5 text-sm">
+                {hits.map((hit) => (
+                    <li key={hit.path} className="flex flex-wrap items-baseline gap-x-2">
+                        <Link to={browsePath(folderOf(hit.path))} title={`Open ${folderOf(hit.path)} in the data browser`}
+                              className="font-mono text-[13px] text-fg underline decoration-primary/40 underline-offset-2 hover:decoration-primary">
+                            {hit.path}
+                        </Link>
+                        <span className="text-xs text-fg-subtle">
+                            {[hit.modified?.slice(0, 10), hit.description].filter(Boolean).join(' · ')}
+                        </span>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    )
+}
+
 /**
  * The search: a question in plain words, answered by AI mode from the index of the
  * data tree, with the datasets it found linked into the data browser. The question
@@ -66,6 +100,9 @@ export function Search() {
     const question = params.get('q') ?? ''
     const [draft, setDraft] = useState(question)
     const [answer, setAnswer] = useState<Answer | null>(null)
+    // While AI mode works: the searches it ran, and the answer so far
+    const [searches, setSearches] = useState<SearchEvent[]>([])
+    const [partial, setPartial] = useState('')
     const [error, setError] = useState<string | null>(null)
     const [started, setStarted] = useState<number | null>(null)
     const [suggestions, setSuggestions] = useState<string[]>([])
@@ -85,15 +122,36 @@ export function Search() {
         asked.current = question
         const controller = new AbortController()
         setAnswer(null)
+        setSearches([])
+        setPartial('')
         setError(null)
         setStarted(Date.now())
-        ask(question, controller.signal)
-            .then(setAnswer)
+        // Once the question has changed, nothing of the old one may touch the page:
+        // its request ends after the new one has started
+        const stale = () => controller.signal.aborted
+        const onEvent = (event: AskEvent) => {
+            if (stale()) return
+            if (event.type === 'model') {
+                setSearches([])
+                setPartial('')
+            } else if (event.type === 'search') {
+                setSearches((list) => [...list, event])
+                setPartial('')
+            } else if (event.type === 'text') {
+                setPartial((text) => text + event.text)
+            }
+        }
+        ask(question, onEvent, controller.signal)
+            .then((found) => {
+                if (!stale()) setAnswer(found)
+            })
             .catch((err: unknown) => {
-                if (err instanceof DOMException && err.name === 'AbortError') return
+                if (stale()) return
                 setError(err instanceof SearchError ? err.message : 'The search failed.')
             })
-            .finally(() => setStarted(null))
+            .finally(() => {
+                if (!stale()) setStarted(null)
+            })
         return () => {
             controller.abort()
             asked.current = null
@@ -144,9 +202,20 @@ export function Search() {
                 </div>
             )}
             {started !== null && (
-                <p className="mt-6 text-sm text-fg-muted" role="status">
-                    Searching… {elapsed} s. An answer takes from a few seconds to about a minute.
-                </p>
+                <>
+                    <p className="mt-6 text-sm text-fg-muted" role="status">
+                        {partial ? 'Writing the answer…' : 'Searching…'} {elapsed} s. An answer
+                        takes from a few seconds to about a minute.
+                    </p>
+                    <FirstHits searches={searches}/>
+                    {partial && (
+                        <Card className="mt-4 p-5 text-[15px] leading-relaxed text-fg-muted" aria-busy="true">
+                            <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+                                {partial}
+                            </ReactMarkdown>
+                        </Card>
+                    )}
+                </>
             )}
             {error && <p className="mt-6 text-sm text-danger" role="alert">{error}</p>}
             {answer && (

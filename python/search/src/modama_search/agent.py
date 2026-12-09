@@ -12,12 +12,14 @@ own); only providers approved for the institute's data (requirements 2.3). Setti
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import os
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -192,8 +194,16 @@ class Agent:
             site,
         )
 
-    def _complete(self, model: str, messages: list[dict]) -> dict:
-        body = {"model": model, "messages": messages, "tools": TOOLS, "temperature": 0}
+    def _complete(self, model: str, messages: list[dict]) -> Iterator[str | dict]:
+        """One answer of the model, streamed: the pieces of its text as they come,
+        then the whole message (with its tool calls, if any)."""
+        body = {
+            "model": model,
+            "messages": messages,
+            "tools": TOOLS,
+            "temperature": 0,
+            "stream": True,
+        }
         req = urllib.request.Request(
             self.url + "/chat/completions",
             data=json.dumps(body).encode(),
@@ -202,19 +212,55 @@ class Agent:
                 "Content-Type": "application/json",
             },
         )
+        text: list[str] = []
+        calls: dict[int, dict] = {}
+        complete = False
         try:
             with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-                return json.load(r)["choices"][0]["message"]
+                for line in r:
+                    line = line.strip()
+                    if not line.startswith(b"data:"):
+                        continue  # blank lines and comments of server-sent events
+                    data = line[5:].strip()
+                    if data == b"[DONE]":
+                        complete = True
+                        break
+                    choices = json.loads(data).get("choices") or [{}]
+                    delta = choices[0].get("delta") or {}
+                    if delta.get("content"):
+                        text.append(delta["content"])
+                        yield delta["content"]
+                    for piece in delta.get("tool_calls") or []:
+                        c = calls.setdefault(
+                            piece.get("index", 0),
+                            {
+                                "id": "",
+                                "type": "function",
+                                "function": {"name": "", "arguments": ""},
+                            },
+                        )
+                        c["id"] = piece.get("id") or c["id"]
+                        function = piece.get("function") or {}
+                        c["function"]["name"] += function.get("name") or ""
+                        c["function"]["arguments"] += function.get("arguments") or ""
         except urllib.error.HTTPError as e:
             raise LLMError(f"{model}: HTTP {e.code} {e.reason}") from None
         except (
             urllib.error.URLError,
-            TimeoutError,
+            OSError,
+            http.client.HTTPException,  # a stream cut short: IncompleteRead
             ValueError,
-            KeyError,
+            AttributeError,
             IndexError,
         ) as e:
             raise LLMError(f"{model}: {type(e).__name__}: {e}") from None
+        if not complete:
+            # Half an answer is no answer: a proxy or the server cut the stream
+            raise LLMError(f"{model}: the answer broke off")
+        yield {
+            "content": "".join(text),
+            "tool_calls": [calls[i] for i in sorted(calls)],
+        }
 
     def _tool(self, name: str, args: dict):
         if name == "facts":
@@ -246,6 +292,28 @@ class Agent:
         return {"error": f"no tool {name}"}
 
     def ask(self, question: str) -> Answer:
+        """The answer, once it is complete (see `events`)."""
+        for event in self.events(question):
+            if event["type"] == "error":
+                raise LLMError(event["detail"])
+            if event["type"] == "done":
+                return Answer(
+                    event["answer"], event["model"], event["tools"], event["seconds"]
+                )
+        raise LLMError("no answer")  # events always ends in done or error
+
+    def events(self, question: str) -> Iterator[dict]:
+        """AI mode as it happens, for a page to show while the model works:
+
+        - {"type": "model", "model": m}: a model starts; everything shown before is void
+          (the one before failed)
+        - {"type": "search", "tool": t, "arguments": {...}, "result": {...}}: a search the
+          model ran, with its first hits or counts; text shown before it is void (the
+          model thought aloud before searching)
+        - {"type": "text", "text": "..."}: the next piece of the answer
+        - {"type": "done", "answer": ..., "model": ..., "seconds": ..., "tools": [...]}
+        - {"type": "error", "detail": ...}: no model could answer; the last event
+        """
         facts = query.facts(self.conn)
         system = SYSTEM.format(
             today=datetime.now().strftime("%Y-%m-%d"),
@@ -254,34 +322,47 @@ class Agent:
         )
         errors = []
         for model in self.models:
+            yield {"type": "model", "model": model}
             try:
-                return self._ask(model, system, question)
+                yield from self._events(model, system, question)
+                return
             except LLMError as e:
                 log.warning("%s", e)
                 errors.append(str(e))
-        raise LLMError("; ".join(errors))
+        yield {"type": "error", "detail": "; ".join(errors)}
 
-    def _ask(self, model: str, system: str, question: str) -> Answer:
+    def _events(self, model: str, system: str, question: str) -> Iterator[dict]:
         started = time.monotonic()
         messages = [
             {"role": "system", "content": system},
             {"role": "user", "content": question},
         ]
         calls: list[dict] = []
-        for _ in range(MAX_ROUNDS):
-            message = self._complete(model, messages)
-            tool_calls = message.get("tool_calls") or []
-            if not tool_calls:
-                return Answer(
-                    message.get("content") or "",
-                    model,
-                    calls,
-                    time.monotonic() - started,
+        for round_ in range(MAX_ROUNDS + 1):
+            if round_ == MAX_ROUNDS:
+                messages.append(
+                    {"role": "user", "content": "Answer now with what you have found."}
                 )
+            message: dict = {}
+            for piece in self._complete(model, messages):
+                if isinstance(piece, str):
+                    yield {"type": "text", "text": piece}
+                else:
+                    message = piece
+            tool_calls = message["tool_calls"] if round_ < MAX_ROUNDS else []
+            if not tool_calls:
+                yield {
+                    "type": "done",
+                    "answer": message["content"],
+                    "model": model,
+                    "seconds": round(time.monotonic() - started, 1),
+                    "tools": calls,
+                }
+                return
             messages.append(
                 {
                     "role": "assistant",
-                    "content": message.get("content") or "",
+                    "content": message["content"],
                     "tool_calls": tool_calls,
                 }
             )
@@ -293,14 +374,39 @@ class Agent:
                 except (ValueError, TypeError) as e:
                     args, result = {}, {"error": f"{type(e).__name__}: {e}"}
                 calls.append({"tool": name, "arguments": args})
+                yield {
+                    "type": "search",
+                    "tool": name,
+                    "arguments": args,
+                    "result": _glimpse(result),
+                }
                 text = json.dumps(result, ensure_ascii=False, default=str)[:MAX_RESULT]
                 messages.append(
                     {"role": "tool", "tool_call_id": call["id"], "content": text}
                 )
-        messages.append(
-            {"role": "user", "content": "Answer now with what you have found."}
-        )
-        message = self._complete(model, messages)
-        return Answer(
-            message.get("content") or "", model, calls, time.monotonic() - started
-        )
+
+
+GLIMPSE = 5  # hits or counts of a search shown while the model works
+
+
+def _glimpse(result) -> dict:
+    """The part of a tool's result a page shows at once: the first hits or counts."""
+    if not isinstance(result, dict):
+        return {}
+    if "error" in result:
+        return {"error": result["error"]}
+    if "hits" in result:
+        return {
+            "total": result.get("total"),
+            "hits": [
+                {k: h.get(k) for k in ("path", "type", "modified", "description")}
+                for h in result["hits"][:GLIMPSE]
+            ],
+        }
+    if "counts" in result:
+        return {"counts": result["counts"][:GLIMPSE]}
+    if "path" in result:
+        return {"path": result["path"]}
+    if "datasets" in result:
+        return {"datasets": result["datasets"]}
+    return {}

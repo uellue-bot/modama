@@ -22,7 +22,7 @@ python -m modama_formats_common.sampletree /tmp/sample/tree   # a made-up data t
 modama-search index /tmp/sample/tree     # walk it; again later: only what changed
 modama-search search RDM challenge --person "Ada Example" --order newest
 modama-search aggregate --type application/x-npy --by year
-modama-search serve                      # the API on 127.0.0.1:7660: /search, /aggregate, /dataset, /facts, /ask
+modama-search serve                      # the API on 127.0.0.1:7660: /search, /aggregate, /dataset, /facts, /ask, /ask/stream
 modama-search benchmark                  # score the test queries on the sample tree
 
 # AI mode: an OpenAI-compatible endpoint (default Blablador) and a file with its key
@@ -36,6 +36,11 @@ AI mode's settings: `MODAMA_SEARCH_LLM_URL` (default Blablador's),
 `MODAMA_SEARCH_SITE` (a Markdown file with facts about the site: instruments and what
 people call them, folder conventions; `src/modama_search/sample-site.md` is the sample
 tree's).
+
+`/ask` answers with JSON once the answer is complete. `/ask/stream` sends one JSON
+object per line as AI mode works, for the portal's search page: each search the model
+runs, with its first hits, then the answer piece by piece (`Agent.events` in
+`src/modama_search/agent.py` lists the kinds).
 
 `index` reads the files of datasets that are new or changed only; a second run over an
 unchanged tree reads none. With `MODAMA_FORMATS_TIKA_URL` naming a Tika server, office
