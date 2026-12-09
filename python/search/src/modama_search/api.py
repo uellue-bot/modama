@@ -71,3 +71,20 @@ def dataset(path: str, conn=Depends(connection)):
 @app.get("/facts")
 def facts(conn=Depends(connection)):
     return query.facts(conn)
+
+
+@app.post("/ask")
+def ask(question: str, conn=Depends(connection)):
+    """AI mode: a language model answers with the searches above as its tools."""
+    from . import agent
+
+    try:
+        answer = agent.Agent.from_environment(conn).ask(question)
+    except agent.LLMError as e:
+        raise HTTPException(502, f"the language model did not answer: {e}") from None
+    return {
+        "answer": answer.text,
+        "model": answer.model,
+        "seconds": round(answer.seconds, 1),
+        "tools": answer.calls,
+    }

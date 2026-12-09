@@ -1,9 +1,10 @@
 # modama-search
 
 The index of the datasets in Modama's data tree, and the search over it. Early: the
-index, the searches AI mode will call as tools, an HTTP API and a benchmark of the test
-queries exist; AI mode itself, the route in the management interface and who may see
-what (`docs/search/requirements.md`, part F) do not yet. Run it on test data only.
+index, its searches, AI mode (a language model with the searches as tools), an HTTP API
+and a benchmark of the test queries exist; the route in the management interface and
+who may see what (`docs/search/requirements.md`, part F) do not yet. Run it on test
+data only.
 
 Requirements, design and test queries: `docs/search/` at the top of this repository.
 
@@ -21,9 +22,20 @@ python -m modama_formats_common.sampletree /tmp/sample/tree   # a made-up data t
 modama-search index /tmp/sample/tree     # walk it; again later: only what changed
 modama-search search RDM challenge --person "Ada Example" --order newest
 modama-search aggregate --type application/x-npy --by year
-modama-search serve                      # the API on 127.0.0.1:7660: /search, /aggregate, /dataset, /facts
+modama-search serve                      # the API on 127.0.0.1:7660: /search, /aggregate, /dataset, /facts, /ask
 modama-search benchmark                  # score the test queries on the sample tree
+
+# AI mode: an OpenAI-compatible endpoint (default Blablador) and a file with its key
+export MODAMA_SEARCH_LLM_KEY_FILE=~/.config/modama/blablador.key   # mode 600
+modama-search ask "Find Ada Example's latest slides on the RDM challenge"
+modama-search benchmark --ai --show      # AI mode answers the test queries; scored
 ```
+
+AI mode's settings: `MODAMA_SEARCH_LLM_URL` (default Blablador's),
+`MODAMA_SEARCH_LLM_MODELS` (tried in order, default `alias-large,alias-fast`),
+`MODAMA_SEARCH_SITE` (a Markdown file with facts about the site: instruments and what
+people call them, folder conventions; `src/modama_search/sample-site.md` is the sample
+tree's).
 
 `index` reads the files of datasets that are new or changed only; a second run over an
 unchanged tree reads none. With `MODAMA_FORMATS_TIKA_URL` naming a Tika server, office

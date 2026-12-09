@@ -87,6 +87,71 @@ def run(conn: psycopg.Connection, queries: list[dict]) -> list[Result]:
     return [score(conn, q) for q in queries]
 
 
+def _mentioned(answer: str, path: str) -> int:
+    """Where the answer names a dataset, by its path or its file name; -1 if it does not."""
+    at = answer.find(path)
+    if at < 0:
+        at = answer.find(path.rsplit("/", 1)[-1])
+    return at
+
+
+def score_answer(conn: psycopg.Connection, q: dict, answer: str) -> Result:
+    """Score an answer of AI mode to the query's question: the targets named (in order, if
+    asked), the expected values named, nothing named where nothing is there."""
+    if q["tool"] == "facts":
+        last = query.facts(conn)["last_walk"] or "no walk"
+        ok = last[:10] in answer
+        return Result(
+            q["id"],
+            q["question"],
+            float(ok),
+            f"names the last walk's date {last[:10]}: {ok}",
+        )
+    if q["tool"] == "aggregate":
+        wanted = q.get("values", [])
+        low = answer.lower()
+        hit = [
+            w for w in wanted if w.lower() in low or w.replace("-", " ").lower() in low
+        ]
+        return Result(
+            q["id"],
+            q["question"],
+            len(hit) / len(wanted) if wanted else 1.0,
+            f"{len(hit)}/{len(wanted)} values named",
+        )
+    targets = q.get("targets", [])
+    if not targets:
+        named = [p for (p,) in conn.execute("SELECT path FROM datasets") if p in answer]
+        return Result(
+            q["id"],
+            q["question"],
+            float(not named),
+            "names no dataset" if not named else f"names {len(named)} datasets",
+        )
+    at = {t: _mentioned(answer, t) for t in targets}
+    present = [t for t in targets if at[t] >= 0]
+    s = len(present) / len(targets)
+    note = f"{len(present)}/{len(targets)} targets named"
+    if (
+        q.get("ordered")
+        and len(present) == len(targets)
+        and sorted(targets, key=at.get) != targets
+    ):
+        s, note = 0.5, note + "; in the wrong order"
+    return Result(q["id"], q["question"], s, note)
+
+
+def run_ai(
+    conn: psycopg.Connection, queries: list[dict], agent
+) -> list[tuple[Result, object]]:
+    """Ask AI mode every question; each result with the answer (agent.Answer)."""
+    out = []
+    for q in queries:
+        answer = agent.ask(q["question"])
+        out.append((score_answer(conn, q, answer.text), answer))
+    return out
+
+
 def report(results: list[Result]) -> str:
     lines = [
         f"{r.id:4} {r.score:4.2f}  {r.question[:70]:70}  {r.note}" for r in results

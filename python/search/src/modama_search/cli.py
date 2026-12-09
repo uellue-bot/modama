@@ -13,6 +13,7 @@ import os
 import sys
 import tempfile
 from datetime import datetime
+from importlib import resources
 from pathlib import Path
 
 import psycopg
@@ -81,6 +82,28 @@ def cmd_aggregate(args) -> int:
     return 0
 
 
+def cmd_ask(args) -> int:
+    from . import agent
+
+    with _connect() as conn:
+        try:
+            answer = agent.Agent.from_environment(conn).ask(" ".join(args.question))
+        except agent.LLMError as e:
+            log.error("%s", e)
+            return 1
+    print(answer.text)
+    log.info(
+        "%s, %.1f s; tools: %s",
+        answer.model,
+        answer.seconds,
+        "; ".join(
+            f"{c['tool']} {json.dumps(c['arguments'], ensure_ascii=False)}"
+            for c in answer.calls
+        ),
+    )
+    return 0
+
+
 def cmd_serve(args) -> int:
     import uvicorn
 
@@ -102,7 +125,35 @@ def cmd_benchmark(args) -> int:
         with _connect() as conn:
             indexer.create(conn)
             indexer.index(conn, str(root), formats)
-            results = benchmark.run(conn, benchmark.load())
+            if not args.ai:
+                results = benchmark.run(conn, benchmark.load())
+            else:
+                from . import agent
+
+                try:
+                    ai = agent.Agent.from_environment(conn)
+                    if not os.environ.get("MODAMA_SEARCH_SITE"):
+                        ai.site = (
+                            resources.files(__package__)
+                            .joinpath("sample-site.md")
+                            .read_text()
+                        )
+                    answered = benchmark.run_ai(conn, benchmark.load(), ai)
+                except agent.LLMError as e:
+                    log.error("%s", e)
+                    return 1
+                results = [r for r, _ in answered]
+                if args.show:
+                    for r, a in answered:
+                        print(f"## {r.id} {r.question}\n\n{a.text}\n")
+                        print(
+                            f"({a.model}, {a.seconds:.1f} s; tools: "
+                            + "; ".join(
+                                f"{c['tool']} {json.dumps(c['arguments'], ensure_ascii=False)}"
+                                for c in a.calls
+                            )
+                            + ")\n"
+                        )
     print(benchmark.report(results))
     return 0 if all(r.score == 1.0 for r in results) or not args.strict else 1
 
@@ -165,7 +216,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--strict", action="store_true", help="exit 1 unless every query scores 1"
     )
+    p.add_argument(
+        "--ai",
+        action="store_true",
+        help="ask AI mode the questions and score its answers (needs the language model's settings)",
+    )
+    p.add_argument("--show", action="store_true", help="with --ai: print every answer")
     p.set_defaults(func=cmd_benchmark)
+
+    p = sub.add_parser("ask", help="ask AI mode a question; prints its answer")
+    p.add_argument("question", nargs="+")
+    p.set_defaults(func=cmd_ask)
 
     args = parser.parse_args(argv)
     logging.basicConfig(
