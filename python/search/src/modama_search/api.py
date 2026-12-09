@@ -88,3 +88,17 @@ def ask(question: str, conn=Depends(connection)):
         "seconds": round(answer.seconds, 1),
         "tools": answer.calls,
     }
+
+
+@app.get("/examples")
+def examples():
+    """Example questions for the search page's buttons: the lines of the file MODAMA_SEARCH_EXAMPLES names, none without it."""
+    name = os.environ.get("MODAMA_SEARCH_EXAMPLES", "")
+    if not name:
+        return {"examples": []}
+    try:
+        with open(name, encoding="utf-8") as f:
+            lines = [line.strip() for line in f]
+    except OSError as e:
+        raise HTTPException(500, f"cannot read MODAMA_SEARCH_EXAMPLES: {e.strerror}") from None
+    return {"examples": [line for line in lines if line and not line.startswith("#")][:12]}

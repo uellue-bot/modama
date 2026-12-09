@@ -4,7 +4,7 @@ import {useTheme} from '../hooks/useTheme'
 import {Footer} from './Footer'
 import {NavigationProgress} from './NavigationProgress'
 import {Avatar} from './ui/Avatar'
-import {MoonIcon, SunIcon} from './ui/icons'
+import {MoonIcon, SearchIcon, SunIcon} from './ui/icons'
 import {useToast} from './ui/toast-context'
 
 /**
@@ -48,6 +48,12 @@ export function AppShell() {
                     </span>
                     <div className="flex-1"/>
                     <div className="flex items-center gap-2.5">
+                        <Link to="/search"
+                              className="flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-fg-subtle transition-colors hover:bg-surface-muted hover:text-fg-muted focus:outline-none focus:shadow-[0_0_0_3px_var(--ring)]">
+                            <SearchIcon className="h-4 w-4"/>
+                            Search
+                        </Link>
+                        <span className="inline-block h-4.5 w-px shrink-0 bg-default"/>
                         <button
                             onClick={toggleTheme}
                             aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}

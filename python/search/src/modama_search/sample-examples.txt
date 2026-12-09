@@ -1,0 +1,7 @@
+# Example questions for the sample data tree (MODAMA_SEARCH_EXAMPLES), one per line
+Find Ada Example's latest slides on the RDM challenge
+Who created NumPy files in 2025?
+What was recorded on the Spectra microscope?
+Find Merlin acquisitions
+Show me electron holography data from different projects
+How up to date is the search?

@@ -28,8 +28,17 @@ export default defineConfig(({mode}) => {
     // service. The SPA owns its own /login, /logout, etc. as client routes —
     // proxying those would send the browser to the legacy Flask login page
     // instead of this app.
+    // The search (modama-search, python/search/), at /search-api; by default a
+    // `modama-search serve` on this machine. Test data only until who may see
+    // what is settled (docs/search/requirements.md, part F).
+    const searchTarget = env.VITE_SEARCH_API_PROXY || 'http://localhost:7660'
     const proxy = {
         '/mgmt-api': {target: apiTarget, changeOrigin: true},
+        '/search-api': {
+            target: searchTarget,
+            changeOrigin: true,
+            rewrite: (path: string) => path.replace(/^\/search-api/, ''),
+        },
     }
 
     // Public base path the app is served from: the root ('/'), in production

@@ -20,6 +20,7 @@ import {NewSession} from './routes/NewSession'
 import {ProjectDetails} from './routes/ProjectDetails'
 import {projectDetailsLoader} from './routes/projectDetails.loader'
 import {SealSession} from './routes/SealSession'
+import {Search} from './routes/Search'
 import {Projects} from './routes/Projects.tsx'
 import {projectsLoader} from './routes/projects.loader'
 
@@ -59,6 +60,7 @@ export const routes: RouteObject[] = [
             {index: true, loader: () => redirect('/projects')},
             {path: 'browse', loader: browseLoader, element: <Browse/>},
             {path: 'changelog', element: <Changelog/>},
+            {path: 'search', element: <Search/>},
             {path: 'projects', loader: projectsLoader, element: <Projects/>},
             {path: 'projects/new', loader: newProjectLoader, element: <NewProject/>},
             {
