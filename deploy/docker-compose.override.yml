@@ -195,6 +195,53 @@ services:
       # Match X-Forwarded-Port in testconf/mgmtinterface-proxy.nginx.conf
       # so that Flask knows its external port for absoute links
       - "127.0.0.1:5001:80"
+    depends_on:
+      - "search"
+  # The search (python/search/), in the test deployment only, on the made-up sample
+  # tree only, until who may see what is settled (docs/search/requirements.md, part
+  # F). Behind the portal's login: the proxy asks mgmtinterface-api first. AI mode
+  # needs the language model's key: a file on the host, named by
+  # MODAMA_SEARCH_LLM_KEY_HOST (mode 600), read by the service running as the
+  # file's owner, MODAMA_SEARCH_UID (`id -u`); without it, AI mode answers 502.
+  search-db:
+    hostname: search-db
+    image: postgres:17
+    restart: always
+    environment:
+      POSTGRES_USER: search
+      POSTGRES_DB: search
+      POSTGRES_HOST_AUTH_METHOD: trust  # reachable only from the compose network
+    volumes:
+      - "searchdata:/var/lib/postgresql/data"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "search"]
+      interval: 5s
+      retries: 20
+  search:
+    hostname: search
+    build:
+      context: ..
+      dockerfile: deploy/search/Dockerfile
+      args:
+        FORMATS: "${MODAMA_FORMATS_SOURCE:-git+https://github.com/modama-rdm/modama-formats@main}"
+        FORMATS_EM: "${MODAMA_FORMATS_EM_SOURCE:-git+https://github.com/modama-rdm/modama-formats-em@main}"
+    image: ghcr.io/modama-rdm/search:latest
+    restart: always
+    user: "${MODAMA_SEARCH_UID:-999}"
+    environment:
+      MODAMA_SEARCH_DB: "host=search-db user=search dbname=search"
+      MODAMA_SEARCH_LLM_KEY_FILE: /run/secrets/llm.key
+      MODAMA_SEARCH_EXAMPLES: /code/search/src/modama_search/sample-examples.txt
+      MODAMA_SEARCH_SITE: /code/search/src/modama_search/sample-site.md
+    volumes:
+      - type: bind
+        source: "${MODAMA_SEARCH_LLM_KEY_HOST:-/dev/null}"
+        target: /run/secrets/llm.key
+        read_only: true
+    depends_on:
+      search-db:
+        condition: service_healthy
 
 volumes:
   ldapdata:
+  searchdata:
