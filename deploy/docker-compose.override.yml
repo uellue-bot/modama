@@ -197,12 +197,43 @@ services:
       - "127.0.0.1:5001:80"
     depends_on:
       - "search"
-  # The search (python/search/), in the test deployment only, on the made-up sample
-  # tree only, until who may see what is settled (docs/search/requirements.md, part
-  # F). Behind the portal's login: the proxy asks mgmtinterface-api first. AI mode
-  # needs the language model's key: a file on the host, named by
-  # MODAMA_SEARCH_LLM_KEY_HOST (mode 600), read by the service running as the
-  # file's owner, MODAMA_SEARCH_UID (`id -u`); without it, AI mode answers 502.
+  # The search (python/search/), in the test deployment only, on test data only, until
+  # who may see what is settled (docs/search/requirements.md, part F). It reads the
+  # test data tree, into which search-sample writes the made-up sample tree once, so
+  # that the folders an answer links to are there in the data browser. Behind the
+  # portal's login: the proxy asks mgmtinterface-api first. AI mode needs the
+  # language model's key: a file on the host, named by MODAMA_SEARCH_LLM_KEY_HOST
+  # (mode 600), read by the service running as the file's owner, MODAMA_SEARCH_UID
+  # (`id -u`); without it, AI mode answers 502.
+  search-sample:
+    image: ghcr.io/modama-rdm/search:latest
+    restart: "no"
+    user: "0"  # to write into the data tree and give the files to the test user
+    volumes:
+      - "./testfolder/data:/data"
+    # The image is the one the search service builds, never pulled
+    pull_policy: never
+    # Projects in adhoc/ belong to alice (uid 10001) and the group iff (gid 10000) of
+    # ldap/test-data.ldif, so that all test users of iff can browse them; with
+    # MODAMA_SECRETS_DIR (a real directory) these ids may be a real person's. Each
+    # folder is written once, whole or not at all: copied under a temporary name, then
+    # renamed. `./downtest.sh --reset` clears the data tree.
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        python3 -m modama_formats_common.sampletree /tmp/sample/tree > /dev/null
+        chown -R 10001:10000 /tmp/sample/tree
+        # One level down: data/ and data/adhoc/ keep the owner and mode testenv-init gave them
+        cd /tmp/sample/tree
+        for d in */*; do
+          [ -e "/data/$$d" ] && continue
+          mkdir -p "/data/$${d%/*}"
+          rm -rf "/data/$$d.part"
+          cp -a "$$d" "/data/$$d.part"
+          mv "/data/$$d.part" "/data/$$d"
+          echo "written: $$d"
+        done
+    depends_on: *after-init
   search-db:
     hostname: search-db
     image: postgres:17
@@ -238,9 +269,12 @@ services:
         source: "${MODAMA_SEARCH_LLM_KEY_HOST:-/dev/null}"
         target: /run/secrets/llm.key
         read_only: true
+      - "./testfolder/data:/data:ro"
     depends_on:
       search-db:
         condition: service_healthy
+      search-sample:
+        condition: service_completed_successfully
 
 volumes:
   ldapdata:

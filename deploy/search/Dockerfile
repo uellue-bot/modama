@@ -35,7 +35,8 @@ WORKDIR /tmp
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
     CMD ["python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7660/facts', timeout=3)"]
 
-# Test data only until who may see what is settled (docs/search/requirements.md,
-# part F): the made-up sample tree is written and indexed at every start.
-# In /tmp, so that the service can run as any uid (compose: the owner of the key file).
-CMD ["sh", "-c", "rm -rf /tmp/sample && python3 -m modama_formats_common.sampletree /tmp/sample/tree && modama-search index /tmp/sample/tree && exec modama-search serve --host 0.0.0.0"]
+# The data tree at /data, brought up to date in the index at every start, then
+# served. Test data only until who may see what is settled
+# (docs/search/requirements.md, part F); the test deployment writes the made-up
+# sample tree into its data tree (docker-compose.override.yml, search-sample).
+CMD ["sh", "-c", "modama-search index /data && exec modama-search serve --host 0.0.0.0"]

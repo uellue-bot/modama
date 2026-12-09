@@ -55,10 +55,10 @@ service_healthy() {
     [ "$health" = "healthy" ] || { echo "health is '$health'"; return 1; }
 }
 
-init_succeeded() {
+exited_successfully() {  # service that runs once
     local status
-    status=$(dc ps -a --format '{{.State}} {{.ExitCode}}' testenv-init)
-    [ "$status" = "exited 0" ] || { echo "testenv-init: $status"; return 1; }
+    status=$(dc ps -a --format '{{.State}} {{.ExitCode}}' "$1")
+    [ "$status" = "exited 0" ] || { echo "$1: $status"; return 1; }
 }
 
 # Running the init again must find everything in place
@@ -172,13 +172,17 @@ sssd_uses_test_directory() {
 # --- the checks ----------------------------------------------------------------------
 
 echo "== Services"
-for service in $(dc config --services | grep -v '^testenv-init$'); do
+# Services that run once, at the start; all others keep running
+ONCE='^(testenv-init|search-sample)$'
+for service in $(dc config --services | grep -Ev "$ONCE"); do
     check "$service is running" service_running "$service"
 done
 for service in $(dc ps --format '{{.Service}} {{.Health}}' | awk 'NF == 2 {print $1}'); do
     check "$service is healthy" service_healthy "$service"
 done
-check "testenv-init exited successfully" init_succeeded
+for service in $(dc config --services | grep -E "$ONCE"); do
+    check "$service exited successfully" exited_successfully "$service"
+done
 check "testenv-init finds everything in place when run again" init_is_idempotent
 
 echo "== Endpoints"
