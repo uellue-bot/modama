@@ -109,6 +109,38 @@ prototype's walk-through `python/crawler/design/walkthroughs/search-user-finds-o
   - Good answer: when the index was last brought up to date (in the user's local time), and
     whether a file from this morning can be in it yet.
 
+## Targets in the sample data tree
+
+The test queries are tried first on the sample data tree of modama-formats
+(`python -m modama_formats_common.sampletree OUT`, version 1), which has nothing private
+in it. Its people are made up: Ada Example, Ben Sample, Cleo Test. They are named in
+the files' metadata and folder names; the file system's owner is whoever built the
+tree. Paths are relative to the tree's root.
+
+- **E1, E2** ([person] = Ada Example): in this order
+  `/adhoc/rdm-challenge/ada-example/modama-gui/midterm-review-v0.1.pptx`,
+  `…/kickoff-v0.2.pptx`, `…/kickoff-v0.1.pptx`; the other material named:
+  `…/modama-gui/final-report.docx`, `…/microscope_metadata_extraction/write-up.pdf`,
+  `…/images/overview.png`.
+- **E3** (Ada Example): `final-report.docx` (2026-11-30) first, then the decks and the
+  PDF; her NumPy and holography data of 2025 further down.
+- **E4, E5, E6**: not in version 1 (electron microscopy files come with
+  modama-formats-em).
+- **E7**: `/projects/thin-films/ben-sample/2025/strain-map.npy`, `…/thickness.npy`,
+  `/projects/thin-films/cleo-test/2025/fit-result.npy`,
+  `/projects/thin-films/ada-example/2025/calibration.npy`, and the scan
+  `/projects/thin-films/ben-sample/2025/scan/` (12 frames: one dataset once series are
+  recognised); not `/projects/thin-films/cleo-test/2024/old-fit.npy`.
+- **E8**: the creators of E7's datasets: Ben Sample, Cleo Test, Ada Example.
+- **E9**: `/adhoc/spectra-300/session-2026-01-15/` (STEM HAADF) and
+  `/adhoc/spectra-300/session-2026-03-02/` (TEM bright field), two TIFF images each.
+- **E10**: `/projects/magnetic-skyrmions/holography-2025-03-04/` and
+  `/projects/dopant-profiles/holography-2025-09-12/`, and the notebook
+  `/projects/magnetic-skyrmions/analysis/reconstruct.ipynb`.
+- **E11**: any made-up name not in the tree, for example "Dora Nobody".
+- **E12**: `/adhoc/rdm-challenge/ada-example/images/._overview.png` is there, but the
+  deployment leaves AppleDouble files out of the index.
+
 ## Back channel
 
 - **E14** (should; walk-through step 5; prototype E13; requirement H2): when a user finds an
