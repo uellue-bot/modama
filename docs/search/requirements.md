@@ -12,7 +12,9 @@ prototype, not yet confirmed for this project; [assumed] proposed by the author;
 listed in 2.2 with what would resolve it; [deferred] listed under open questions with stage
 and owner. "Prototype R25" names a requirement of the prototype's `requirements.md`.
 
-Status: **draft, after round 1 of the interview (2026-12-09).** Not reviewed by a person.
+Status: **draft, after three rounds of the interview (2026-12-09).** Part F and the
+private-data barrier (H3, H4) are deferred to a sub-story of their own. Not reviewed by a
+person.
 
 Vocabulary: the terms of `/CONTEXT.md`, section "Making data findable" [answered]. Its terms
 for the EOSC stack (harvester, warehouse record, matchmaker, …) are replaced once our own
@@ -229,7 +231,9 @@ what others can find about them (F).
 
 ### 2.5 Availability and reliability
 
-Not asked yet.
+- [answered] Nothing critical depends on the search: down or wrong is "only annoyance, no harm
+  per se". Wrong results are noticed through the test queries (E4) and the back channel (H2).
+  What part F protects (access barriers) is the exception and is settled there.
 
 ### 2.6 Performance
 
@@ -246,7 +250,9 @@ Not asked yet.
 
 ### 2.8 Portability and distribution
 
-Not asked yet.
+- [answered, to be reviewed when we get to that stage] The format collections are published on
+  PyPI; the services as container images under `ghcr.io/modama-rdm/`, like the rest of
+  `deploy/`.
 
 ### 2.9 Jurisdictions
 
@@ -257,16 +263,41 @@ Not asked yet.
   have not replied, no objection so far; treated as a question of time.
 - [answered] Language models stay within FZJ (2.3).
 
-### 2.10 to 2.12
+### 2.10 Lifetime and decommissioning
 
-Not asked yet.
+- [answered] The index is derived data and can be recreated; that is "a bit expensive, takes
+  about a night after optimizations". Links in answers point to canonical paths and promise
+  nothing beyond that.
+- [answered] No end date: "The system itself will be operated and improved continuously."
+
+### 2.11 Safety and risks
+
+- **X2** [answered] The search only reads the data tree, never writes to it.
+- **X3** [answered] It will probably have to read with elevated privileges at some point; then
+  it is our job to keep the access barriers, "like we do in other parts of modama. File system
+  always has the last word." (Part F.)
+- [answered] Hostile files and users are possible (B3).
+- [answered] The principal is one of the storage's admins and can authorise reading it.
+
+### 2.12 Applicable standards
+
+- [answered] XDG MIME (shared-mime-info) for recognition (A2); an existing metadata schema
+  where it serves (D2). Which schema: open.
+- [answered] The glossary is `/CONTEXT.md`.
 
 ## Release
 
-Decides: @weber [answered, as principal]. Builds, pays, signs off, owns the data tree: not
-asked yet.
+Decides and signs off: @weber [answered]. Builds: @weber, Modama's collaborators and coding
+agents [answered]. Pays: "our job and we have budget" [answered]. Funding to credit: the RDM
+Challenge and EOSC Data Commons, both [answered]. Owns the data tree it reads: its admins,
+@weber among them, who can authorise reading [answered].
 
 ## Open questions
+
+- Which metadata schema the index uses (D2, 2.12): for the build of part D, decided with
+  examples of records.
+- How much faster than a day the freshness gets, and when (X1): step by step, after the first
+  version.
 
 - Part F (access and safeguards) and the private-data barrier (H3, H4): for @weber, a
   separate sub-story, stage to be set.
