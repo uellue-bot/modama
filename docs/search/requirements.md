@@ -71,6 +71,16 @@ record:
   `project-split`): NOMAD Oasis (EM parsing and search, but by upload), Diskover and FSCrawler
   (a file tree indexed in place, without domain formats or multi-file datasets). Nothing
   found that recognises multi-file datasets in place.
+- [answered, as a source of inspiration] PaN-Finder ("Photon and Neutron federated knowledge
+  finder", OSCARS, lead: European Spallation Source; 2024-10 for 24 months): an AI-powered,
+  prompt-based search extending the PaNOSC Data Portal over the data catalogues of European
+  photon and neutron facilities; the project page names LLMs, RAG, autoencoders, information
+  retrieval and NLP, but no code, models or indexed sources
+  (https://oscars-project.eu/projects/pan-finder-photon-and-neutron-federated-knowledge-finder,
+  read 2026-12-09). Its likely base is PaNOSC's federated search API
+  (`panosc-eu/panosc-federated-search-service`, `SciCatProject/panosc-search-api`, named in a
+  PaNOSC sustainability sheet, https://zenodo.org/records/7743914); not verified as
+  PaN-Finder's code. Unlike us, it searches facility catalogues, not a file tree in place.
 - [answered] Multi-file dataset recognition "we did pretty well in the prototype … a pretty
   unique capability".
 - [unknown] How people find data today without the search (folder names, colleagues, the
