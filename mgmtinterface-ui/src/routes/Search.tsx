@@ -80,7 +80,8 @@ function FirstHits({searches}: {searches: SearchEvent[]}) {
                               className="font-mono text-[13px] text-fg underline decoration-primary/40 underline-offset-2 hover:decoration-primary">
                             {hit.path}
                         </Link>
-                        <span className="text-xs text-fg-subtle">
+                        {/* One line: the description repeats much of what the path says */}
+                        <span className="block w-full truncate text-xs text-fg-subtle" title={hit.description ?? undefined}>
                             {[hit.modified?.slice(0, 10), hit.description].filter(Boolean).join(' · ')}
                         </span>
                     </li>
@@ -194,7 +195,7 @@ export function Search() {
                     <div className="flex flex-wrap gap-2">
                         {suggestions.map((example) => (
                             <button key={example} type="button" onClick={() => pick(example)}
-                                    className="rounded-full border border-default bg-surface px-3 py-1.5 text-sm text-fg-muted transition-colors hover:bg-surface-muted focus:outline-none focus:shadow-[0_0_0_3px_var(--ring)]">
+                                    className="rounded-full border border-default bg-surface px-3 py-1.5 text-left text-sm text-fg-muted transition-colors hover:bg-surface-muted focus:outline-none focus:shadow-[0_0_0_3px_var(--ring)]">
                                 {example}
                             </button>
                         ))}

@@ -51,7 +51,8 @@ export function AppShell() {
                         <Link to="/search"
                               className="flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-fg-subtle transition-colors hover:bg-surface-muted hover:text-fg-muted focus:outline-none focus:shadow-[0_0_0_3px_var(--ring)]">
                             <SearchIcon className="h-4 w-4"/>
-                            Search
+                            {/* On a phone the icon alone: the word would crowd the app name */}
+                            <span className="max-sm:sr-only">Search</span>
                         </Link>
                         <span className="inline-block h-4.5 w-px shrink-0 bg-default"/>
                         <button
