@@ -214,10 +214,52 @@ what others can find about them (F).
 - [unknown] Where upstream EOSC Data Commons goes (a hybrid search in Postgres on an unmerged
   branch, 2026-12-09): matters only for what we take from it.
 
-### 2.3 to 2.12
+### 2.3 Interfaces with existing systems
 
-Not yet asked; the prototype's answers (`requirements-pipeline.md`) are the starting point
-for the next rounds.
+- [answered] Embeddings and the language model are reached over the network: Grace Hopper
+  and Blablador. "We control all that and set it up as needed."
+- [answered] Language models only from providers approved for the institute's data, such as
+  Blablador (FZJ) or a model of our own on Grace Hopper; nothing outside FZJ.
+- Not asked yet: the management interface (login, the data browser), the permissions service,
+  the storage (part F).
+
+### 2.4 Operating conditions
+
+- [answered] Runs next to Modama's services, from `deploy/`'s compose files.
+
+### 2.5 Availability and reliability
+
+Not asked yet.
+
+### 2.6 Performance
+
+- **X1** [answered] Freshness: a change in the data tree is in the search within a day at
+  most; "faster is better". The goal later: changes from inotify, reflected in the index
+  within seconds. "Step by step!"
+- [answered] About 90 search users at the start (1.4).
+- [record] Millions of datasets, overwhelmingly static (D1, prototype R10).
+
+### 2.7 Testing, installation and service
+
+- [answered] Operated by the principal and Modama's collaborators until it is stable; the
+  hand-over to the admin colleagues comes later.
+
+### 2.8 Portability and distribution
+
+Not asked yet.
+
+### 2.9 Jurisdictions
+
+- [answered] Licences: the format collections are MIT (`modama-formats`,
+  `modama-formats-em`). Code and data taken from RosettaSciIO are kept clearly separated and
+  attributed, under its current licence (GPL), which is stated where they are. RosettaSciIO is
+  relicensing to BSD: an overwhelming majority of its contributors have agreed, one or two
+  have not replied, no objection so far; treated as a question of time.
+- [answered] Language models stay within FZJ (2.3).
+
+### 2.10 to 2.12
+
+Not asked yet.
 
 ## Release
 
