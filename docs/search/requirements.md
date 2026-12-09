@@ -12,7 +12,15 @@ prototype, not yet confirmed for this project; [assumed] proposed by the author;
 listed in 2.2 with what would resolve it; [deferred] listed under open questions with stage
 and owner. "Prototype R25" names a requirement of the prototype's `requirements.md`.
 
-Status: **draft, round 1 of the interview pending.** Not reviewed by a person.
+Status: **draft, after round 1 of the interview (2026-12-09).** Not reviewed by a person.
+
+Vocabulary: the terms of `/CONTEXT.md`, section "Making data findable" [answered]. Its terms
+for the EOSC stack (harvester, warehouse record, matchmaker, …) are replaced once our own
+stack has names.
+
+Order of work [answered]: first the test queries (E4); then the recognition core with Tika
+and the oracle (parts A, B, C); then index and search (D, E); then the route in the
+management interface (G). The back channels (H1, H2) come with C and E.
 
 ## What changes against the prototype
 
@@ -68,13 +76,19 @@ record:
 
 ### 1.3 Benefits
 
-- [unknown] No figure yet (time saved, who waits for it). Prototype 1.3 was assumed too.
+- [answered] Mostly finding one's own data by specific criteria that "would be a PAIN to
+  specify in find, grep, traditional searches … Essentially why people use AI!" Example: the
+  first useful query the principal ran on the prototype, "right on the money"
+  (`uellue-bot/modama#2`): a person's latest PowerPoint decks on one topic, newest first,
+  with what tells the versions apart (`examples.md`, E1).
+- [unknown] No figure for time saved yet.
 
 ### 1.4 Users
 
-The personas are in `stakeholders.md`. [record] from the prototype, to confirm: operator,
-maintainer (people and coding agents), search user. [assumed] new: the owner of data in the
-tree, whose files others can find (part F).
+- [answered] Search users: everyone with an account; about 90 people at the start.
+- The personas are in `stakeholders.md`. [record] from the prototype, to confirm: operator,
+  maintainer (people and coding agents), search user. [assumed] new: the owner of data in the
+  tree, whose files others can find (part F).
 
 ## 2. Requirements
 
@@ -91,13 +105,13 @@ barrier, X across parts.
   mechanisms where it does not suffice.
 - **A3** [answered] Format recognition and extraction can be spread over several repositories:
   at least `modama-formats-em` (prototyped); more to come, office formats among them.
-- **A4** [record] The prototype's requirements on recognition hold "so far" [answered, in
-  general]: per-deployment selection and exclusion (R1, R33, R34), separate development of
+- **A4** [answered: they hold in bulk and are questioned again one by one when built] The
+  prototype's requirements on recognition: per-deployment selection and exclusion (R1, R33, R34), separate development of
   collections (R2, R3), deployment tests (R4), cross-talk detection (R5), anchor independent of
   order (R6), a live read-write file system (R7), explainability (R9), stray files reported
   (R22), what recognition sees (R35), severity model (R36), large trees collapsed (R11), time
   limits on probes (R12), MIME-type strings for dataset types (R25 without OAI-PMH), the search
-  goals (R30, R31: no flooding, no missing). To confirm item by item.
+  goals (R30, R31: no flooding, no missing).
 
 ### Part B: Metadata extraction
 
@@ -110,14 +124,14 @@ barrier, X across parts.
   run down), R24 (a compromised reader cannot modify data, reach the network or persist).
 - **B4** [answered] The extracted metadata is also useful for the browsing tool of the
   management interface: it must be available to it (part G).
-- **B5** [record] Re-extraction when the code that produced a result may have changed, derived
+- **B5** [answered, in bulk as A4] Re-extraction when the code that produced a result may have changed, derived
   from the installation (prototype R44), and its visibility (R45).
 
 ### Part C: The oracle
 
 - **C1** [answered] A command-line tool that recognises and extracts without an index, for
   tests and demos: "very nice and useful … We keep that." How it relates to the tool that
-  feeds the index is not a requirement. [record] prototype R40 (usable without shell tricks,
+  feeds the index is not a requirement. [answered, in bulk as A4] prototype R40 (usable without shell tricks,
   records with their diagnostics).
 
 ### Part D: The index
@@ -128,8 +142,8 @@ barrier, X across parts.
 - **D2** [answered] Schema: an existing one as far as it serves us; otherwise specific,
   documented, versioned, reusable.
 - **D3** [answered] Robust, performs well, simple, easy to deploy alongside the rest of Modama.
-- **D4** [record] prototype R42 (schema changes in place), R10 (scale), R43 (CPU budget), R41
-  (fast turn-around for a path, a format, a subtree). To confirm.
+- **D4** [answered, in bulk as A4] prototype R42 (schema changes in place), R10 (scale), R43
+  (CPU budget), R41 (fast turn-around for a path, a format, a subtree).
 
 ### Part E: The search
 
@@ -142,6 +156,9 @@ barrier, X across parts.
   large texts into large embeddings, if that improves results.
 - **E4** [answered] "In the end, I want to judge by how well test queries are served." A set
   of test queries with what counts as a good answer comes first (see 2.1 and `examples.md`).
+- **E5** [answered] The test queries start from what we have: the principal's logged chat
+  questions and the demo questions of the prototype (its E10–E15, P6, P10), judged by the
+  principal, and grow iteratively: "a long journey, probably never finished per se".
 
 ### Part F: Access and safeguards — placeholder
 
