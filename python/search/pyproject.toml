@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "modama-search"
+description = "Modama's search: an index of the datasets in the data tree, and the search over it"
+license = "MIT"
+requires-python = ">=3.14"
+version = "0.0.1.dev0"
+dependencies = [
+    # recognition and extraction; from https://github.com/modama-rdm/modama-formats
+    "modama-formats",
+    "fastapi",
+    "psycopg[binary]>=3.2",
+    "uvicorn",
+]
+
+[project.optional-dependencies]
+test = [
+    "httpx",
+    "pytest",
+    "pytest-postgresql",
+]
+
+[project.scripts]
+modama-search = "modama_search.cli:main"
+
+[tool.setuptools.package-data]
+"*" = ["*.sql", "*.toml"]
+
+[tool.pytest.ini_options]
+addopts = "--strict-markers"
+log_level = "INFO"

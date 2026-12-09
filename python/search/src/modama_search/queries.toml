@@ -1,0 +1,133 @@
+# The test queries of docs/search/examples.md at the level of the tools: for each, the
+# call that a good AI mode would make, and what it must find in the sample data tree
+# (modama-formats' sampletree, version 2, with modama-formats-em installed).
+#
+# Fields: id and question as in examples.md; tool: search, aggregate or facts;
+# filters: query.Filters' fields; order (search); by (aggregate);
+# targets: paths that must be among the first `within` hits (default: their number),
+# in this order if `ordered`; values: what an aggregate's values must contain;
+# total: the number of matches expected.
+
+[[query]]
+id = "E1"
+question = "Hi, can you find Ada Example's latest PPTX datasets on the RDM challenge?"
+tool = "search"
+filters = { words = "RDM challenge", person = "Ada Example", types = ["application/vnd.openxmlformats-officedocument.presentationml."] }
+order = "newest"
+ordered = true
+targets = [
+    "/adhoc/rdm-challenge/ada-example/modama-gui/midterm-review-v0.1.pptx",
+    "/adhoc/rdm-challenge/ada-example/modama-gui/kickoff-v0.2.pptx",
+    "/adhoc/rdm-challenge/ada-example/modama-gui/kickoff-v0.1.pptx",
+]
+
+[[query]]
+id = "E2"
+question = "Latest presentation of Ada Example on RDM challenges"
+tool = "search"
+filters = { words = "RDM challenge presentation", person = "Ada Example" }
+order = "newest"
+ordered = true
+targets = [
+    "/adhoc/rdm-challenge/ada-example/modama-gui/midterm-review-v0.1.pptx",
+    "/adhoc/rdm-challenge/ada-example/modama-gui/kickoff-v0.2.pptx",
+    "/adhoc/rdm-challenge/ada-example/modama-gui/kickoff-v0.1.pptx",
+]
+
+[[query]]
+id = "E3"
+question = "Overview of recent datasets by Ada Example"
+tool = "search"
+filters = { person = "Ada Example" }
+order = "newest"
+targets = ["/adhoc/rdm-challenge/ada-example/modama-gui/final-report.docx"]
+
+[[query]]
+id = "E4"
+question = "Find DM4 files by Ben Sample"
+tool = "search"
+filters = { format = "em/dm4", person = "Ben Sample" }
+targets = [
+    "/projects/thin-films/ben-sample/2025/dm/cathodoluminescence.dm4",
+    "/projects/thin-films/ben-sample/2025/dm/overview-rgb.dm4",
+]
+total = 2
+
+[[query]]
+id = "E5"
+question = "find dm4 please"
+tool = "search"
+filters = { format = "em/dm4" }
+targets = [
+    "/projects/thin-films/ben-sample/2025/dm/cathodoluminescence.dm4",
+    "/projects/thin-films/ben-sample/2025/dm/overview-rgb.dm4",
+]
+total = 2
+
+[[query]]
+id = "E6"
+question = "Find Merlin acquisitions"
+tool = "search"
+filters = { format = "em/merlin" }
+targets = ["/adhoc/spectra-300/session-2026-03-02/merlin/scan_1.hdr"]
+total = 1
+
+[[query]]
+id = "E7"
+question = "find all npy datasets created in 2025"
+tool = "search"
+filters = { types = ["application/x-npy"], after = "2025-01-01", before = "2026-01-01" }
+order = "path"
+within = 50
+targets = [
+    "/projects/thin-films/ada-example/2025/calibration.npy",
+    "/projects/thin-films/ben-sample/2025/strain-map.npy",
+    "/projects/thin-films/ben-sample/2025/thickness.npy",
+    "/projects/thin-films/cleo-test/2025/fit-result.npy",
+]
+total = 16  # the 4, and the 12 frames of the scan as single files until series are recognised
+
+[[query]]
+id = "E8"
+question = "Who else besides Ben Sample has created npy datasets in 2025, I saw Cleo Test, are there more creators?"
+tool = "aggregate"
+filters = { types = ["application/x-npy"], after = "2025-01-01", before = "2026-01-01" }
+by = "folder"
+values = ["ada-example", "ben-sample", "cleo-test"]
+
+[[query]]
+id = "E9"
+question = "what type of data was collected on the Spectra microscope?"
+tool = "search"
+filters = { words = "Spectra" }
+within = 10
+targets = [
+    "/adhoc/spectra-300/session-2026-01-15/raw/image_001.tif",
+    "/adhoc/spectra-300/session-2026-01-15/raw/image_002.tif",
+    "/adhoc/spectra-300/session-2026-03-02/raw/image_001.tif",
+    "/adhoc/spectra-300/session-2026-03-02/raw/image_002.tif",
+]
+
+[[query]]
+id = "E10"
+question = "Find a good exemplary electron holography dataset, a nice variety from different projects"
+tool = "search"
+filters = { words = "holography or hologram" }
+within = 10
+targets = [
+    "/projects/magnetic-skyrmions/holography-2025-03-04/README.md",
+    "/projects/dopant-profiles/holography-2025-09-12/README.md",
+]
+
+[[query]]
+id = "E11"
+question = "Datasets by or about Dora Nobody"
+tool = "search"
+filters = { person = "Dora Nobody" }
+targets = []
+total = 0
+
+[[query]]
+id = "E13"
+question = "How up to date is this?"
+tool = "facts"
