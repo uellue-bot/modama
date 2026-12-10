@@ -109,10 +109,36 @@ prototype's walk-through `python/crawler/design/walkthroughs/search-user-finds-o
   - Good answer: when the index was last brought up to date (in the user's local time), and
     whether a file from this morning can be in it yet.
 
+### Other words than the data's
+
+Made up on 2026-12-10 for requirement E9: the question's words differ from the data's, so
+that full text, full text with stemming and typo matching, and hybrid search with embeddings
+can be compared (requirements E3, E8). Seen on the sample tree, version 3: the search finds
+none of them with the question's words; AI mode finds all of them, but with 7 to 11 tool
+calls instead of 1 to 6 for most of E1–E13, by listing every note and document of a format
+and reading them, which works on 53 datasets and not on a real tree.
+
+- **E15** (should; kind: other language): "Notes on how the lamella was prepared"; the notes
+  are in German ("Probenpräparation", "Lamelle").
+- **E16** (should; kind: other language): "Hologramme von Skyrmionen"; the data is in English.
+- **E17** (should; kind: abbreviation): "Any electron energy loss spectroscopy of an oxide
+  interface?"; the data says only "EELS".
+- **E18** (should; kind: described in other words): "Atomic-resolution images of the
+  catalyst"; the data says "HAADF-STEM of Pt nanoparticles on CeO2", "atomic columns
+  resolved", in a folder `catalysis`.
+- **E19** (should; kind: word form): "Hologram reconstructions in a notebook"; the notebook
+  says "reconstruction".
+- **E20** (should; kind: typo): "holograpy data".
+- **E21** (should; kind: described in other words): "Why did the deposition of the oxide layer
+  fail?"; the document says "sputter", "arced", "cracked", "peeled off".
+
+Each: a good answer cites the target and says what it is; for E15 and E16, in the user's
+language.
+
 ## Targets in the sample data tree
 
 The test queries are tried first on the sample data tree of modama-formats
-(`python -m modama_formats_common.sampletree OUT`, version 2, with modama-formats-em
+(`python -m modama_formats_common.sampletree OUT`, version 3, with modama-formats-em
 installed), which has nothing private
 in it. Its people are made up: Ada Example, Ben Sample, Cleo Test. They are named in
 the files' metadata and folder names; the file system's owner is whoever built the
@@ -146,6 +172,14 @@ tree. Paths are relative to the tree's root.
 - **E11**: any made-up name not in the tree, for example "Dora Nobody".
 - **E12**: `/adhoc/rdm-challenge/ada-example/images/._overview.png` is there, but the
   deployment leaves AppleDouble files out of the index.
+- **E15**: `/projects/thin-films/ben-sample/2025/notizen/probenpraeparation.md`.
+- **E16**: `/projects/magnetic-skyrmions/holography-2025-03-04/README.md`.
+- **E17**: `/projects/thin-films/cleo-test/2026/eels-nio-mgo/README.md`, with the spectrum
+  image `si_001.npy` beside it.
+- **E18**: `/projects/catalysis/cleo-test/session-2026-05-12/README.md`, with two TIFF images.
+- **E19**: `/projects/magnetic-skyrmions/analysis/reconstruct.ipynb`.
+- **E20**: the holography READMEs of E10.
+- **E21**: `/projects/thin-films/ben-sample/2026/sputter-run-2026-02-03.docx`.
 
 ## Back channel
 

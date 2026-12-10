@@ -212,10 +212,10 @@ def test_the_key_is_never_in_an_error(indexed, llm, settings):
 
 def test_ask_over_http(indexed, llm, settings, monkeypatch):
     monkeypatch.setenv("MODAMA_SEARCH_DB", dsn_of(indexed))
-    llm.scripts["large"] = [call("facts"), say("46 datasets.")]
+    llm.scripts["large"] = [call("facts"), say("53 datasets.")]
     client = TestClient(api.app)
     found = client.post("/ask", params={"question": "How many?"}).json()
-    assert found["answer"] == "46 datasets." and found["tools"] == [
+    assert found["answer"] == "53 datasets." and found["tools"] == [
         {"tool": "facts", "arguments": {}}
     ]
     llm.scripts.clear()
@@ -278,7 +278,7 @@ def test_the_events_start_over_with_the_next_model(indexed, llm, settings):
 
 def test_ask_streamed_over_http(indexed, llm, settings, monkeypatch):
     monkeypatch.setenv("MODAMA_SEARCH_DB", dsn_of(indexed))
-    llm.scripts["large"] = [call("facts"), say("46 datasets.")]
+    llm.scripts["large"] = [call("facts"), say("53 datasets.")]
     client = TestClient(api.app)
     with client.stream("POST", "/ask/stream", params={"question": "How many?"}) as r:
         assert r.headers["content-type"] == "application/x-ndjson"
@@ -288,9 +288,9 @@ def test_ask_streamed_over_http(indexed, llm, settings, monkeypatch):
         "type": "search",
         "tool": "facts",
         "arguments": {},
-        "result": {"datasets": 46},
+        "result": {"datasets": 53},
     }
-    assert events[-1]["type"] == "done" and events[-1]["answer"] == "46 datasets."
+    assert events[-1]["type"] == "done" and events[-1]["answer"] == "53 datasets."
     llm.scripts.clear()
     with client.stream("POST", "/ask/stream", params={"question": "?"}) as r:
         last = json.loads(list(r.iter_lines())[-1])

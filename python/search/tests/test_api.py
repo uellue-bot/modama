@@ -37,7 +37,7 @@ def test_aggregate(client):
     found = client.get(
         "/aggregate", params={"by": "year", "type": ["application/x-npy"]}
     ).json()
-    assert {c["value"]: c["datasets"] for c in found["counts"]} == {2025: 16, 2024: 1}
+    assert {c["value"]: c["datasets"] for c in found["counts"]} == {2025: 16, 2024: 1, 2026: 1}
 
 
 def test_dataset_and_facts(client):

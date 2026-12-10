@@ -208,6 +208,16 @@ branches and draft pull requests on the bot's forks; the principal merges upstre
 - **E5** [answered] The test queries start from what we have: the principal's logged chat
   questions and the demo questions of the prototype (its E10–E15, P6, P10), judged by the
   principal, and grow iteratively: "a long journey, probably never finished per se".
+- **E8** [answered, 2026-12-10] If embeddings come, then beside the full-text search, not
+  instead of it: together they retrieve a varied set of candidates from the many files and
+  datasets, which a second, more expensive step narrows down and ranks (two-stage
+  retrieval: candidate retrieval, then re-ranking). The first step must be wide and varied
+  rather than precise.
+- **E9** [answered, 2026-12-10] Test queries whose words differ from the data's (German and
+  English, abbreviations, plurals, typos, content described in other words), and a sample
+  tree varied enough to hold their targets, so that full text, full text with stemming and
+  typo matching, and hybrid search can be compared (`examples.md`, E15 onwards). The sample
+  tree is too small and uniform to decide on embeddings (E3); that needs real data (part F).
 
 ### Part F: Access and safeguards — placeholder
 

@@ -21,3 +21,8 @@ Started 2026-12-09.
   switched with `sed`. Each change was reviewed by its tests and, for the AI mode loop, by an
   agent that did not write it. Lean: the Edit and Write tools from here on, also for larger
   rewrites.
+- 2026-12-10, again: the test queries E15–E21 appended to
+  `python/search/src/modama_search/queries.toml` with a shell heredoc, and their `own_words`
+  added with an inline Python script. Checked by the tests that read them (the check of
+  `own_words` caught one wrong value). The lean above did not hold when the change looked
+  mechanical.

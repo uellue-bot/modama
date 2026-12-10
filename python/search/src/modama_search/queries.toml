@@ -1,6 +1,6 @@
 # The test queries of docs/search/examples.md at the level of the tools: for each, the
 # call that a good AI mode would make, and what it must find in the sample data tree
-# (modama-formats' sampletree, version 2, with modama-formats-em installed).
+# (modama-formats' sampletree, version 3, with modama-formats-em installed).
 #
 # Fields: id and question as in examples.md; tool: search, aggregate or facts;
 # filters: query.Filters' fields; order (search); by (aggregate);
@@ -131,3 +131,82 @@ total = 0
 id = "E13"
 question = "How up to date is this?"
 tool = "facts"
+
+# Words that differ from the data's (examples.md, E15 onwards): the words a person
+# would type, searched as they are. `miss` says why full text without stemming
+# misses the targets; the tests expect the miss, and fail once it is found, so
+# that the field is removed then. `own_words` are the data's own words: they find
+# the targets, so a miss is one of wording, not of missing data.
+
+[[query]]
+id = "E15"
+question = "Notes on how the lamella was prepared"
+tool = "search"
+filters = { words = "lamella preparation" }
+within = 10
+targets = ["/projects/thin-films/ben-sample/2025/notizen/probenpraeparation.md"]
+miss = "English words, German notes: 'Lamelle', 'Probenpräparation'"
+own_words = "Lamelle"
+
+[[query]]
+id = "E16"
+question = "Hologramme von Skyrmionen"
+tool = "search"
+filters = { words = "Hologramme Skyrmionen" }
+within = 10
+targets = ["/projects/magnetic-skyrmions/holography-2025-03-04/README.md"]
+miss = "German words, English data: 'holograms', 'skyrmions'"
+own_words = "holograms skyrmions"
+
+[[query]]
+id = "E17"
+question = "Any electron energy loss spectroscopy of an oxide interface?"
+tool = "search"
+filters = { words = "electron energy loss" }
+within = 10
+targets = ["/projects/thin-films/cleo-test/2026/eels-nio-mgo/README.md"]
+miss = "the data says only 'EELS'"
+own_words = "EELS"
+
+[[query]]
+id = "E18"
+question = "Atomic-resolution images of the catalyst"
+tool = "search"
+filters = { words = "atomic resolution catalyst" }
+within = 10
+targets = ["/projects/catalysis/cleo-test/session-2026-05-12/README.md"]
+miss = "the data says 'atomic columns resolved', 'Pt on CeO2', 'catalysis'"
+own_words = "HAADF CeO2"
+
+[[query]]
+id = "E19"
+question = "Hologram reconstructions in a notebook"
+tool = "search"
+filters = { words = "hologram reconstructions" }
+within = 10
+targets = ["/projects/magnetic-skyrmions/analysis/reconstruct.ipynb"]
+miss = "plural: the notebook says 'reconstruction'"
+own_words = "hologram reconstruction"
+
+[[query]]
+id = "E20"
+question = "holograpy data"
+tool = "search"
+filters = { words = "holograpy" }
+within = 10
+targets = [
+    "/projects/magnetic-skyrmions/holography-2025-03-04/README.md",
+    "/projects/dopant-profiles/holography-2025-09-12/README.md",
+]
+miss = "a typo"
+own_words = "holography"
+
+[[query]]
+id = "E21"
+question = "Why did the deposition of the oxide layer fail?"
+tool = "search"
+filters = { words = "deposition failed" }
+within = 10
+targets = ["/projects/thin-films/ben-sample/2026/sputter-run-2026-02-03.docx"]
+miss = "the document says 'sputter', 'arced', 'cracked', 'peeled off'"
+own_words = "NiO target arced"
